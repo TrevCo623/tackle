@@ -1,5 +1,5 @@
 // Tackle daily nudge. Called every 15 minutes by pg_cron; sends at each subscriber's chosen time (their time zone)
-// on the days their weekly rhythm has a theme. Days set to Free get nothing.
+// on the days their weekly rhythm has a theme. Days set to Free, and days taken off this week, get nothing.
 // Secrets (Edge Functions → Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET.
 // Add ?force=1 to send now (still needs the x-cron-secret header) for testing.
 import webpush from 'npm:web-push@3.6.7';
@@ -15,6 +15,16 @@ function localParts(tz: string) {
   return { day: get('weekday'), mins: (Number(get('hour')) % 24) * 60 + Number(get('minute')) };
 }
 
+// The Monday (YYYY-MM-DD) of the person's current week, in their time zone. Off days are saved under it.
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function mondayOf(tz: string) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const d = new Date(Date.UTC(Number(get('year')), Number(get('month')) - 1, Number(get('day'))));
+  d.setUTCDate(d.getUTCDate() - Math.max(WD.indexOf(get('weekday')), 0));
+  return d.toISOString().slice(0, 10);
+}
+
 Deno.serve(async (req) => {
   if (req.headers.get('x-cron-secret') !== Deno.env.get('CRON_SECRET')) return new Response('Unauthorized', { status: 401 });
   const force = new URL(req.url).searchParams.get('force') === '1';
@@ -27,9 +37,13 @@ Deno.serve(async (req) => {
   // Each person's weekly rhythm lives in their saved state.
   const ids = [...new Set((subs ?? []).map((s) => s.user_id))];
   const rhythms: Record<string, Record<string, Day>> = {};
+  const offs: Record<string, Record<string, string[]>> = {};
   if (ids.length) {
-    const { data: states } = await sb.from('tackle_state').select('user_id, rhythm:state->rhythm').in('user_id', ids);
-    for (const r of states ?? []) if (r.rhythm) rhythms[r.user_id] = r.rhythm as Record<string, Day>;
+    const { data: states } = await sb.from('tackle_state').select('user_id, rhythm:state->rhythm, off:state->off').in('user_id', ids);
+    for (const r of states ?? []) {
+      if (r.rhythm) rhythms[r.user_id] = r.rhythm as Record<string, Day>;
+      if (r.off) offs[r.user_id] = r.off as Record<string, string[]>;
+    }
   }
 
   let sent = 0, removed = 0;
@@ -39,7 +53,8 @@ Deno.serve(async (req) => {
     const due = h * 60 + m;
     const RETIRED: Record<string, string> = { own: 'website and personal projects', job: 'your day job', second: 'your second job', family: 'family time', money: 'money matters' };
     const theme: Day = rhythms[s.user_id]?.[day] ?? (day === 'Fri' ? { key: 'custom', name: 'Website & Personal' } : { key: DEFAULT_RHYTHM[day] });
-    const on = theme.key !== 'off';
+    const tookOff = (offs[s.user_id]?.[mondayOf(s.tz || 'America/New_York')] ?? []).includes(day);
+    const on = theme.key !== 'off' && !tookOff;
     // Fire in the 15-minute window that starts at the chosen time (cron runs at :00, :15, :30, :45).
     if (!force && (!on || mins < due || mins >= due + 15)) continue;
     const phrase = theme.key === 'custom' ? (theme.name || '').toLowerCase() : PHRASE[theme.key] ?? RETIRED[theme.key];
