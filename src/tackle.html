@@ -108,6 +108,9 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .choice-list.pdel-list { gap: 6px; margin-bottom: 20px; }
 .choice.choice-row strong { font-size: 15px; }
 
+.cadence { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cad-chip { padding: 8px 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; }
+.cad-chip.is-on { background: var(--ink); color: var(--bg); }
 .choice-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .remove-task.is-plain { background: none; padding: 0; margin-top: 4px; }
 .remove-task.is-plain .ptile { background: var(--card); }
@@ -999,6 +1002,31 @@ a.proj-row { text-decoration: none; }
 
   const thisMonday = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7)); };
   const isoDay = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  /* ---------- Repeat cadence ---------- */
+  // Repeating tasks come back every week, every 2 or 3 weeks (counted from the week they were set), or monthly
+  // (the first of that weekday in the month). Still day themes, never dates: a resting task just skips the week.
+  const CADENCE = { 1: 'Every week', 2: 'Every 2 weeks', 3: 'Every 3 weeks', month: 'Monthly' };
+  const curMonday = () => (APP && S.weekOf) || isoDay(thisMonday());
+  const mondayDate = (iso) => new Date(iso + 'T00:00:00');
+  function dueIn(t, mondayIso) {
+    const every = t.every || 1;
+    if (!t.repeat || every === 1) return true;
+    const mon = mondayDate(mondayIso);
+    if (every === 'month') { const d = new Date(mon); d.setDate(d.getDate() + ALLDAYS.indexOf(t.day)); return d.getDate() <= 7; }
+    const weeks = Math.round((mon - mondayDate(t.anchor || mondayIso)) / (7 * 864e5));
+    return ((weeks % every) + every) % every === 0;
+  }
+  const rests = (t) => !dueIn(t, curMonday());
+  const live = (t) => !t.next && !rests(t);
+  // Next week this task is due (its Monday), for "back Dec 15".
+  function nextDue(t) {
+    const m = mondayDate(curMonday());
+    for (let i = 1; i <= 6; i++) { const n = new Date(m); n.setDate(n.getDate() + 7 * i); if (dueIn(t, isoDay(n))) { n.setDate(n.getDate() + ALLDAYS.indexOf(t.day)); return n; } }
+    return null;
+  }
+  const ORD = { 2: 'other', 3: 'third' };
+  const cadenceDay = (every, day) => !every || every === 1 ? 'Every ' + FULL[day] : every === 'month' ? 'First ' + FULL[day] + ' of the month' : 'Every ' + ORD[every] + ' ' + FULL[day];
+  const repLabel = (t) => CADENCE[t.every || 1];
   let monday = thisMonday();
   const dateOf = (day) => { const d = new Date(monday); d.setDate(monday.getDate() + ALLDAYS.indexOf(day)); return d; };
   const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -1150,13 +1178,13 @@ a.proj-row { text-decoration: none; }
   function row(t, cls, full) {
     const meta = [projGlyph(t.tag)];
     if (full && t.tag) meta.push('<span>' + esc(t.tag) + '</span>');
-    if (full === 'all') meta.push('<span class="rep">' + (t.repeat ? ICON.repeat : '') + (t.next ? 'Next ' : '') + FULL[t.day] + '</span>');
-    if (full === 'today' && t.repeat && !t.home) meta.push('<span class="rep">' + ICON.repeat + 'Every week</span>');
+    if (full === 'all') meta.push('<span class="rep">' + (t.repeat ? ICON.repeat : '') + (t.next ? 'Next ' : '') + FULL[t.day] + (t.repeat && (t.every || 1) !== 1 ? ' · ' + repLabel(t) : '') + (t.repeat && rests(t) && nextDue(t) ? ' · back ' + fmt(nextDue(t)) : '') + '</span>');
+    if (full === 'today' && t.repeat && !t.home) meta.push('<span class="rep">' + ICON.repeat + repLabel(t) + '</span>');
     if (full && t.status === 'todo' && !t.dep) meta.push('<span>To do</span>');
     if (full && t.status === 'done') meta.push('<span>Done</span>');
     if (t.dep && t.status !== 'done') meta.push(full ? `<span title="Waiting on ${esc(t.dep)}">Waiting</span>` : '<span>Waiting on: <b>' + esc(t.dep) + '</b></span>');
     if (t.status === 'doing') meta.push('<span class="flag">In progress</span>');
-    if (t.repeat && !t.home && !full) meta.push('<span>Every week</span>');
+    if (t.repeat && !t.home && !full) meta.push(`<span>${rests(t) && nextDue(t) ? repLabel(t) + ' · back ' + fmt(nextDue(t)) : repLabel(t)}</span>`);
     if (t.home) meta.push('<span>Moved here · usually ' + t.home + '</span>');
     return `<div class="row st-${t.status} ${cls || ''}">
       <button type="button" class="status" data-act="status" data-id="${t.id}" aria-label="${STATUS[t.status]}. Change status of ${esc(t.label)}" aria-haspopup="dialog">${ICON[t.status]}</button>
@@ -1283,7 +1311,7 @@ a.proj-row { text-decoration: none; }
   function renderAll() {
     const f = S.filters.all, d = S.allDay;
     const ord = { doing: 0, todo: 1, done: 2 };
-    const dayOk = (t) => d === 'All' || (d === 'Next' ? !!t.next : t.day === d && !t.next);
+    const dayOk = (t) => d === 'All' || (d === 'Next' ? !!t.next : t.day === d && live(t));
     const key = (t) => (t.next ? 5 : 0) + WEEKDAYS.indexOf(t.day);
     const list = S.tasks.filter((t) => (f === 'All' || t.tag === f) && dayOk(t) && (S.allDone || t.status !== 'done'))
       .sort((a, b) => key(a) - key(b) || ord[a.status] - ord[b.status]);
@@ -1349,7 +1377,7 @@ a.proj-row { text-decoration: none; }
 
   // Summary: what got done this week, by project and by day, then the list.
   function renderSummary() {
-    const mine = S.tasks.filter((t) => !t.next);
+    const mine = S.tasks.filter((t) => live(t));
     const done = mine.filter((t) => t.status === 'done');
     const pct = mine.length ? Math.round((done.length / mine.length) * 100) : 0;
     const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -1446,7 +1474,7 @@ a.proj-row { text-decoration: none; }
   function renderWeek() {
     const f = S.filters.week;
     let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${FULL[WEEKDAYS[0]]} ${fmt(dateOf(WEEKDAYS[0]))} – ${FULL[WEEKDAYS[WEEKDAYS.length - 1]]} ${fmt(dateOf(WEEKDAYS[WEEKDAYS.length - 1]))}</p></div><h1>${esc(weekTitle())}</h1></header>`;
-    const wk = S.tasks.filter((t) => !t.next && WEEKDAYS.includes(t.day));
+    const wk = S.tasks.filter((t) => live(t) && WEEKDAYS.includes(t.day));
     if (wk.length && wk.every((t) => t.status === 'done')) h += celebrateHTML('week:' + (S.weekOf || ''), 'Great job!', 'You tackled every task this week.');
     h += heroHTML('week');
     const allOpen = WEEKDAYS.every(dayOpen);
@@ -1488,7 +1516,7 @@ a.proj-row { text-decoration: none; }
         if (tasks.length) {
           h += '<div class="wcards">' + tasks.map((t) => {
             const cls = (t.home ? ' moved' : '') + (t.status === 'done' ? ' is-done' : '') + (t.status === 'doing' ? ' is-doing' : '');
-            const sub = t.status === 'doing' ? 'In progress' : t.home ? 'usually ' + t.home : t.repeat ? 'Every week' : '';
+            const sub = t.status === 'doing' ? 'In progress' : t.home ? 'usually ' + t.home : t.repeat ? repLabel(t) : '';
             return `<div class="wcard${cls}" data-drag="${t.id}" data-ctx="week">
               <button type="button" class="wcard-main" data-act="edit" data-id="${t.id}">${tile(t.tag, true)}
                 <span class="wcard-text"><span>${esc(t.label)}</span>${sub ? `<small>${t.repeat && !t.home && t.status !== 'doing' ? ICON.repeat : ''}${sub}</small>` : ''}</span></button>
@@ -1521,8 +1549,8 @@ a.proj-row { text-decoration: none; }
     const ti = ALLDAYS.indexOf(S.simDay);
     return ALLDAYS.indexOf(day) < ti;
   }
-  const thisWeek = (t) => !t.next;
-  const openOn = (d) => S.tasks.filter((t) => t.day === d && !t.next && t.status !== 'done').length;
+  const thisWeek = (t) => live(t);
+  const openOn = (d) => S.tasks.filter((t) => t.day === d && live(t) && t.status !== 'done').length;
   const ahead = (d) => { const i = ALLDAYS.indexOf(S.simDay); return (ALLDAYS.indexOf(d) - i + 7) % 7; };
   function dayForProject(tag) {
     const p = tag && S.projects.find((x) => x.name === tag);
@@ -1555,7 +1583,7 @@ a.proj-row { text-decoration: none; }
     return WEEKDAYS.find((d) => THEMES[d].key === 'plan') || WEEKDAYS[0];
   }
   // The scheduled-day box: day and theme on the left, the repeat toggle on the right.
-  const landsHTML = (day, repeat) => `${themeIcon(day)}<span><strong>${repeat ? 'Every ' : ''}${FULL[day]}</strong>${isPast(day) && !repeat ? ', next week' : ` · ${esc(THEMES[day].name)}`}</span><button type="button" class="repeat-tog" data-act="d-repeat" aria-pressed="${!!repeat}" aria-label="Repeat every week">${ICON.repeatL}</button>`;
+  const landsHTML = (day, repeat, every) => `${themeIcon(day)}<span><strong>${repeat ? esc(cadenceDay(every, day)) : FULL[day]}</strong>${isPast(day) && !repeat ? ', next week' : ` · ${esc(THEMES[day].name)}`}</span><button type="button" class="repeat-tog" data-act="d-repeat" aria-pressed="${!!repeat}" aria-label="Repeat every week">${ICON.repeatL}</button>`;
 
   function learn(tag, day) {
     const p = tag && S.projects.find((x) => x.name === tag);
@@ -1564,7 +1592,7 @@ a.proj-row { text-decoration: none; }
   function suggestDay(t) { return t.tag ? dayForProject(t.tag) : t.day; }
   const carryOf = (t) => (S.carry[t.id] = S.carry[t.id] || {});
   const carryDay = (t) => carryOf(t).day || suggestDay(t);
-  const looseTasks = () => S.tasks.filter((t) => !t.repeat && !t.next && t.status !== 'done');
+  const looseTasks = () => S.tasks.filter((t) => !t.repeat && live(t) && t.status !== 'done');
 
   // Wrap is one screen; the top row keeps the back button and, in the catch-up flow, says Plan comes next.
   function wrapTop() {
@@ -1604,7 +1632,7 @@ a.proj-row { text-decoration: none; }
       <p class="eyebrow">Step ${n} of ${N} · ${PLAN_NAMES[key]}</p></div>`;
     const nextLabel = () => 'Next: ' + PLAN_NAMES[keys[n]];
     const card = (t, sub) => `<div class="wcard"><div class="wcard-main">${tile(t.tag, true)}
-      <span class="wcard-text"><span>${esc(t.label)}</span><small>${sub !== undefined ? sub : t.repeat ? ICON.repeat + 'Every week' : t.dep ? 'Waiting on: ' + esc(t.dep) : FULL[t.day] + (t.next ? ', next week' : '')}</small></span></div>
+      <span class="wcard-text"><span>${esc(t.label)}</span><small>${sub !== undefined ? sub : t.repeat ? ICON.repeat + repLabel(t) : t.dep ? 'Waiting on: ' + esc(t.dep) : FULL[t.day] + (t.next ? ', next week' : '')}</small></span></div>
       <button type="button" class="more" data-act="menu" data-id="${t.id}" aria-label="Options for ${esc(t.label)}">${ICON.more}</button></div>`;
     const navBtn = (act, val, label) => `<button type="button" class="primary" data-act="${act}" data-val="${val}">${label}</button>`;
 
@@ -1647,10 +1675,10 @@ a.proj-row { text-decoration: none; }
       // Every project on one screen, collapsed like Week's days: a glance jogs the memory, open one to see its tasks.
       const open = S.planOpen || {};
       const groups = projs.map((P) => ({ name: P.name, icon: P.icon, day: P.day }));
-      if (S.tasks.some((t) => !t.tag && !t.next && t.status !== 'done' && WEEKDAYS.includes(t.day))) groups.push({ name: '', icon: null, day: null });
+      if (S.tasks.some((t) => !t.tag && live(t) && t.status !== 'done' && WEEKDAYS.includes(t.day))) groups.push({ name: '', icon: null, day: null });
       h += `<header class="head"><h1>Project Review</h1><p class="lede">Look over each project and add anything that’s missing.</p></header>`;
       h += '<section class="days proj-review">' + groups.map((P, i) => {
-        const mine = S.tasks.filter((t) => (t.tag || '') === P.name && !t.next && t.status !== 'done' && WEEKDAYS.includes(t.day));
+        const mine = S.tasks.filter((t) => (t.tag || '') === P.name && live(t) && t.status !== 'done' && WEEKDAYS.includes(t.day));
         const isOpen = !!open[P.name || '_none'];
         const sum = (mine.length ? `${mine.length} open ${mine.length === 1 ? 'task' : 'tasks'}` : 'Nothing planned') + (P.day && THEMES[P.day] ? ` · usually ${FULL[P.day]}` : '');
         let s2 = `<section class="day ${isOpen ? 'is-open' : 'is-closed'}" aria-label="${esc(P.name || 'No project')}">
@@ -1673,7 +1701,7 @@ a.proj-row { text-decoration: none; }
 
     h += `<header class="head"><h1>Your week</h1><p class="lede">Review the plan and make any changes you want.</p></header>`;
     h += '<section class="plan-list">' + WEEKDAYS.map((w) => {
-      const items = S.tasks.filter((t) => !t.next && t.status !== 'done' && t.day === w);
+      const items = S.tasks.filter((t) => live(t) && t.status !== 'done' && t.day === w);
       return `<div class="plan-day"><div class="plan-day-head">${themeIcon(w)}<strong>${FULL[w]}</strong><small>${esc(THEMES[w].name)}</small></div>`
         + (items.length ? '<div class="wcards">' + items.map((t) => card(t, planAdded.some((a) => a.id === t.id) ? 'New this week' : undefined)).join('') + '</div>' : '<p class="quiet-note">Nothing yet.</p>') + '</div>';
     }).join('') + '</section>';
@@ -1712,7 +1740,7 @@ a.proj-row { text-decoration: none; }
     let h = wrapTop();
     const done = late ? S.pendingWrap.done : S.tasks.filter((t) => t.status === 'done');
     h += wrapSummary(late ? 'Last week' : date, late ? S.pendingWrap.wins : done.length, done, late);
-    const open = late ? S.tasks.filter((t) => t.carried && t.status !== 'done').length : S.tasks.filter((t) => !t.repeat && !t.next && t.status !== 'done').length;
+    const open = late ? S.tasks.filter((t) => t.carried && t.status !== 'done').length : S.tasks.filter((t) => !t.repeat && live(t) && t.status !== 'done').length;
     const tasksN = `${open} unfinished ${open === 1 ? 'task' : 'tasks'}`;
     const note = !open ? 'Nothing unfinished. The week starts clean.'
       : late ? `${tasksN} came along. You’ll pick their days in this week’s plan.`
@@ -1742,7 +1770,7 @@ a.proj-row { text-decoration: none; }
   function staleTasks() {
     if (!THEMES[S.simDay] || isOff(S.simDay)) return [];
     if (APP && S.weekOf && new Date(S.weekOf + 'T00:00:00') > thisMonday()) return [];
-    return S.tasks.filter((t) => !t.next && !t.carried && t.status !== 'done' && WEEKDAYS.includes(t.day) && isPast(t.day));
+    return S.tasks.filter((t) => live(t) && !t.carried && t.status !== 'done' && WEEKDAYS.includes(t.day) && isPast(t.day));
   }
   let staleShown = false;
   function maybeAskStale() {
@@ -1912,7 +1940,9 @@ a.proj-row { text-decoration: none; }
     h += `<div class="field-group"><label class="eyebrow" for="f-notes">Notes${isEdit ? '' : ' · optional'}</label><textarea class="area" id="f-notes" rows="4" placeholder="Links, details, what done looks like…">${esc(D.notes || '')}</textarea></div>`;
     // Day: the suggested-day box on both New and Edit; Change opens the full list.
     if (!sheet.dayOpen) {
-      h += `<div class="field-group"><p class="eyebrow" id="lands-lbl">Scheduled for</p><p class="lands" id="lands" data-act="day-open" aria-labelledby="lands-lbl">${landsHTML(D.day, D.repeat)}</p><button type="button" class="text-btn rename" data-act="day-open">Change day</button></div>`;
+      h += `<div class="field-group"><p class="eyebrow" id="lands-lbl">Scheduled for</p><p class="lands" id="lands" data-act="day-open" aria-labelledby="lands-lbl">${landsHTML(D.day, D.repeat, D.every)}</p>`
+        + (D.repeat ? `<div class="cadence" role="radiogroup" aria-label="How often">${Object.keys(CADENCE).map((k) => { const v = k === 'month' ? 'month' : +k, on = (D.every || 1) === v; return `<button type="button" class="cad-chip${on ? ' is-on' : ''}" role="radio" aria-checked="${on}" data-act="d-every" data-val="${k}">${({ 1: 'Weekly', 2: '2 weeks', 3: '3 weeks', month: 'Monthly' })[k]}</button>`; }).join('')}</div>` : '')
+        + `<button type="button" class="text-btn rename" data-act="day-open">Change day</button></div>`;
       if (isEdit && D.repeat && sheet.origDay !== D.day) h += `<p class="hint">Moves it to ${FULL[D.day]}s in your weekly plan.</p>`;
     } else {
     h += '<div class="field-group"><p class="eyebrow" id="day-lbl">Day</p><div class="day-list" role="radiogroup" aria-labelledby="day-lbl">' + WEEKDAYS.map((d) => {
@@ -1950,7 +1980,7 @@ a.proj-row { text-decoration: none; }
       return `<div class="sheet-head"><div class="preview-chip">${tile(t.tag)}<h2 id="sheet-h">${esc(t.label)}</h2></div>${closeBtn}</div>
         <div class="menu-list">
         <button type="button" data-act="menu-move">${ICON.arrow}Move to another day<span class="chev">${ICON.chev}</span></button>
-        ${!t.next && !sheet.plan ? `<button type="button" data-act="menu-next">${ICON.nextwk}${t.repeat ? 'Skip to next week' : 'Move to next week'}</button>` : ''}
+        ${live(t) && !sheet.plan ? `<button type="button" data-act="menu-next">${ICON.nextwk}${t.repeat ? 'Skip to next week' : 'Move to next week'}</button>` : ''}
         <button type="button" data-act="menu-edit">${ICON.edit}Edit task</button>
         <button type="button" data-act="menu-done">${ICON.check}${doneLabel}</button>
         <button type="button" class="danger" data-act="menu-delete">${ICON.trash}Delete task</button></div>`;
@@ -2053,8 +2083,8 @@ a.proj-row { text-decoration: none; }
     if (!t) return head('Task not found');
     const day = FULL[t.home || t.day];
     return `<div class="sheet-head"><h2 id="sheet-h">Skip it or stop it?</h2><button type="button" class="icon-btn" data-act="close-sheet" aria-label="Close">${ICON.close}</button></div>
-      <div class="remove-task is-plain">${tile(t.tag)}<span class="rt-text"><span>${esc(t.label)}</span><small>${ICON.repeat}Every ${day}</small></span></div>
-      <div class="choice-list" role="radiogroup" aria-labelledby="sheet-h">${[['skip', 'Skip this week', `It comes back next ${day}.`], ['all', 'Stop repeating', 'Delete it from every week.']].map(([v, title, sub]) => {
+      <div class="remove-task is-plain">${tile(t.tag)}<span class="rt-text"><span>${esc(t.label)}</span><small>${ICON.repeat}${esc(cadenceDay(t.every, t.home || t.day))}</small></span></div>
+      <div class="choice-list" role="radiogroup" aria-labelledby="sheet-h">${[['skip', 'Skip this week', (t.every || 1) === 1 || !nextDue(t) ? `It comes back next ${day}.` : `It comes back ${fmt(nextDue(t))}.`], ['all', 'Stop repeating', 'Delete it from every week.']].map(([v, title, sub]) => {
         const on = (sheet.choice || 'skip') === v;
         return `<button type="button" class="choice${on ? ' is-on' : ''}" role="radio" aria-checked="${on}" data-act="del-pick" data-val="${v}"><span class="radio" aria-hidden="true"></span><span class="choice-text"><strong>${title}</strong><small>${sub}</small></span></button>`;
       }).join('')}</div>
@@ -2265,16 +2295,19 @@ a.proj-row { text-decoration: none; }
     const label = D.label.trim();
     if (!label) { sheet.error = 'Give the task a name.'; sheet.renaming = true; renderSheet(); $('#f-label').focus(); return; }
     const dep = (sheet.holdOpen && sheet.depDraft ? sheet.depDraft : D.dep || '').trim();
-    const clean = { label, tag: D.tag, day: D.day, status: D.status, dep, repeat: D.repeat, notes: (D.notes || '').trim() };
+    const clean = { label, tag: D.tag, day: D.day, status: D.status, dep, repeat: D.repeat, every: D.repeat ? (D.every || 1) : 1, notes: (D.notes || '').trim() };
+    // Every 2/3 weeks counts from the first week it lands: this week if its day is still ahead, else next week.
+    const anchorFor = (day) => { const m = mondayDate(curMonday()); if (isPast(day)) m.setDate(m.getDate() + 7); return isoDay(m); };
     if (sheet.mode === 'edit') {
       const t = byId(sheet.id);
       if (t.day !== clean.day) { t.home = null; learn(clean.tag, clean.day); t.next = isPast(clean.day); }
+      if (clean.every !== (t.every || 1) || !t.anchor) clean.anchor = anchorFor(clean.day);
       Object.assign(t, clean);
       toast('Saved', false, { pre: 'Task', title: 'Saved', sub: t.label });
     } else {
       if (sheet.dayTouched) learn(clean.tag, clean.day);
       const next = isPast(clean.day);
-      const nt = Object.assign({ id: nid(), home: null, next }, clean);
+      const nt = Object.assign({ id: nid(), home: null, next, anchor: anchorFor(clean.day) }, clean);
       S.tasks.push(nt);
       if (view() === 'plan') planAdded.push({ id: nt.id, q: S.planStep });
       toast('Added to ' + FULL[clean.day] + (next ? ', next week' : ''), false, { pre: 'Task added for', title: (next ? 'Next ' : '') + FULL[clean.day], sub: clean.label });
@@ -2343,7 +2376,7 @@ a.proj-row { text-decoration: none; }
       case 'hold-cancel': sheet.holdOpen = false; sheet.holdError = ''; renderSheet(); return;
       case 'hold-remove': { const m = byId(sheet.id); m.dep = ''; closeSheet(); toast('Hold removed. Back in Ready'); break; }
       case 'set-status': { const m = byId(sheet.id); m.status = val; closeSheet(); toast(STATUS[m.status], false, { pre: 'Moved to', title: STATUS[m.status], sub: m.label }); break; }
-      case 'edit': openSheet({ kind: 'task', mode: 'edit', id, origDay: t.day, draft: { label: t.label, tag: t.tag, day: t.day, status: t.status, dep: t.dep, repeat: t.repeat, notes: t.notes || '' } }); return;
+      case 'edit': openSheet({ kind: 'task', mode: 'edit', id, origDay: t.day, draft: { label: t.label, tag: t.tag, day: t.day, status: t.status, dep: t.dep, repeat: t.repeat, every: t.every || 1, notes: t.notes || '' } }); return;
       case 'add': case 'plan-add': {
         const f = S.filters[view() === 'week' ? 'week' : view() === 'all' ? 'all' : 'today'];
         const tag = f && f !== 'All' && S.projects.some((p) => p.name === f) ? f : '';
@@ -2359,6 +2392,7 @@ a.proj-row { text-decoration: none; }
       case 'd-tag': sheet.draft.tag = val; sheet.projOpen = false; if (sheet.mode === 'add' && !sheet.dayTouched) sheet.draft.day = autoDay(sheet.draft.label, val); renderSheet(); return;
       case 'proj-toggle': sheet.projOpen = !sheet.projOpen; renderSheet(); return;
       case 'd-repeat': sheet.draft.repeat = !sheet.draft.repeat; renderSheet(); return;
+      case 'd-every': sheet.draft.every = val === 'month' ? 'month' : +val; renderSheet(); return;
       case 'stale-today': case 'stale-next': {
         const list = staleList();
         list.forEach((t) => moveStale(t, a === 'stale-today' ? S.simDay : 'next:' + nextWeekDay(t)));
@@ -2370,7 +2404,7 @@ a.proj-row { text-decoration: none; }
       case 'stale-choose': sheet = { kind: 'stale-pick', page: true, ids: sheet.ids, pick: {} }; renderSheet(); return;
       case 'stale-back': if (sheet.offDay) { setOff(sheet.offDay, false); sheet = { kind: 'off', day: sheet.offDay, ids: sheet.ids }; renderSheet(); return; } sheet = { kind: 'stale', ids: sheet.ids }; renderSheet(); return;
       case 'off-ask': {
-        const ids = S.tasks.filter((t) => t.day === val && !t.next && t.status !== 'done').map((t) => t.id);
+        const ids = S.tasks.filter((t) => t.day === val && live(t) && t.status !== 'done').map((t) => t.id);
         openSheet({ kind: 'off', day: val, ids }); return;
       }
       case 'off-pick': sheet.choice = val; renderSheet(); return;
@@ -2409,7 +2443,7 @@ a.proj-row { text-decoration: none; }
       case 'm-day': sheet.to = val; renderSheet(); return;
       case 'm-scope': sheet.scope = val; renderSheet(); return;
       case 'do-move': doMove(); return;
-      case 'menu-edit': { const m = byId(sheet.id); openSheet({ kind: 'task', mode: 'edit', id: m.id, origDay: m.day, draft: { label: m.label, tag: m.tag, day: m.day, status: m.status, dep: m.dep, repeat: m.repeat, notes: m.notes || '' } }); return; }
+      case 'menu-edit': { const m = byId(sheet.id); openSheet({ kind: 'task', mode: 'edit', id: m.id, origDay: m.day, draft: { label: m.label, tag: m.tag, day: m.day, status: m.status, dep: m.dep, repeat: m.repeat, every: m.every || 1, notes: m.notes || '' } }); return; }
       case 'menu-done': { const m = byId(sheet.id); m.status = m.status === 'done' ? 'todo' : 'done'; closeSheet(); toast(m.status === 'done' ? 'Marked done' : 'Back to to do', false, { pre: m.status === 'done' ? 'Marked' : 'Moved back to', title: m.status === 'done' ? 'Done' : 'To do', sub: m.label }); break; }
       case 'del-pick': sheet.choice = val; renderSheet(); return;
       case 'del-skip': {
@@ -2545,7 +2579,7 @@ a.proj-row { text-decoration: none; }
       sheet.draft.label = el.value; fitTitle(el);
       if (sheet.mode === 'add' && !sheet.dayTouched) {
         const nd = autoDay(el.value, sheet.draft.tag);
-        if (nd !== sheet.draft.day) { sheet.draft.day = nd; const l = $('#lands'); if (l) l.innerHTML = landsHTML(nd, sheet.draft.repeat); }
+        if (nd !== sheet.draft.day) { sheet.draft.day = nd; const l = $('#lands'); if (l) l.innerHTML = landsHTML(nd, sheet.draft.repeat, sheet.draft.every); }
       }
     }
     else if (el.id === 'f-dep' && sheet) { sheet.depDraft = el.value; }
@@ -2577,7 +2611,7 @@ a.proj-row { text-decoration: none; }
   // Confetti: a short burst from the celebration tile, only at the moment the last task of the day
   // (or week) gets done. Skipped when reduced motion is on.
   const dayCleared = (d) => { const L = todayLists(d, 'All'); return !!(THEMES[d] && !L.ready.length && !L.waiting.length && L.done.length); };
-  const weekCleared = () => { const w = S.tasks.filter((t) => !t.next && WEEKDAYS.includes(t.day)); return !!(w.length && w.every((t) => t.status === 'done')); };
+  const weekCleared = () => { const w = S.tasks.filter((t) => live(t) && WEEKDAYS.includes(t.day)); return !!(w.length && w.every((t) => t.status === 'done')); };
   const clearedBefore = {};
   function confetti(from) {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
