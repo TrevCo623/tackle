@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tackle">
@@ -745,7 +745,7 @@ a.proj-row { text-decoration: none; }
 }
 
 /* Sheets */
-.sheet-root { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-root { position: fixed; inset: 0; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
 .scrim { position: absolute; inset: 0; background: var(--scrim); border: 0; padding: 0; cursor: default; }
 .sheet {
   position: relative; width: min(100%, 430px); margin: 0 auto; max-height: 90vh; overflow-y: auto;
@@ -2758,6 +2758,25 @@ a.proj-row { text-decoration: none; }
     if (back) back.click();
   }, { passive: true });
   document.addEventListener('click', (e) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
+  /* ---------- Keyboard: keep the field you're typing in visible ---------- */
+  // iOS doesn't shrink the page when the keyboard opens, so a field low on the page (or in a full-page
+  // sheet) ends up behind it. Sheets track the visible area, and the focused field is scrolled into it.
+  const isField = (el) => el && el.matches && el.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden])');
+  function keepInView(el) {
+    if (!isField(el) || document.activeElement !== el) return;
+    const vv = window.visualViewport, top = vv ? vv.offsetTop : 0, h = vv ? vv.height : window.innerHeight;
+    const r = el.getBoundingClientRect();
+    if (r.top < top + 72 || r.bottom > top + h - 24) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function syncViewport() {
+    const vv = window.visualViewport; if (!vv) return;
+    const root = document.documentElement.style;
+    root.setProperty('--vv-h', vv.height + 'px'); root.setProperty('--vv-top', vv.offsetTop + 'px');
+    keepInView(document.activeElement);
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncViewport); window.visualViewport.addEventListener('scroll', syncViewport); }
+  document.addEventListener('focusin', (e) => { if (isField(e.target)) { setTimeout(() => keepInView(e.target), 350); } });
 
   if (APP) {
     APP.getState = () => S;
