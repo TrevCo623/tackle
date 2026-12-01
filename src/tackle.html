@@ -272,6 +272,8 @@ label.dd.is-set { background: var(--ink); color: var(--on-ink); }
 .day.is-open .chev-day { transform: rotate(90deg); }
 .day-sum { display: flex; align-items: center; gap: 10px; padding-left: 26px; margin-top: -2px; } /* lines up with the day name, past the theme icon */
 .day-sum-text { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.all-done { display: inline-flex; align-items: center; gap: 4px; color: var(--mon); font-weight: 500; }
+.all-done svg { width: 14px; height: 14px; stroke-width: 2.4; }
 .day-sum-icons { display: flex; gap: 4px; flex-shrink: 0; }
 .day-sum-icons .ptile { background: var(--card); }
 .more-n { font-size: 12px; color: var(--muted); align-self: center; }
@@ -1491,7 +1493,7 @@ a.proj-row { text-decoration: none; }
       const parts = [];
       if (!tasks.length) parts.push('Nothing planned');
       else {
-        parts.push(openT.length ? `${openT.length} open ${openT.length === 1 ? 'task' : 'tasks'}` : 'All done');
+        parts.push(openT.length ? `${openT.length} open ${openT.length === 1 ? 'task' : 'tasks'}` : `<span class="all-done">${ICON.tick}All done</span>`);
         if (waiting) parts.push(`${waiting} waiting`);
         if (doneN && openT.length) parts.push(`${doneN} done`);
       }
