@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1796161138">
+<meta name="tackle-build" content="1796161257">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -1526,7 +1526,7 @@ a.proj-row { text-decoration: none; }
             <span class="day-right"><button type="button" class="text-btn" data-act="off-undo" data-val="${d}">Take it back</button></span></span></div></section>`;
         continue;
       }
-      h += `<section class="day ${S.simDay === d ? 'is-today' : ''}${tasks.length && !openT.length ? ' is-done' : ''}${isPast(d) ? ' is-past' : ''} ${isOpen ? 'is-open' : 'is-closed'}" data-day="${d}" data-zone="${d}" aria-label="${FULL[d]}, ${esc(th.name)}">
+      h += `<section class="day ${S.simDay === d ? 'is-today' : ''}${tasks.length && !openT.length ? ' is-done' : ''}${isPast(d) && !openT.length ? ' is-past' : ''} ${isOpen ? 'is-open' : 'is-closed'}" data-day="${d}" data-zone="${d}" aria-label="${FULL[d]}, ${esc(th.name)}">
         <button type="button" class="day-toggle" data-act="toggle-day" data-val="${d}" aria-expanded="${isOpen}" aria-controls="day-${d}">
           <span class="day-head">
             <span class="day-name"><span>${themeIcon(d)}<strong>${FULL[d]}</strong></span><small>${esc(th.name)}</small></span>
