@@ -268,6 +268,7 @@ label.dd.is-set { background: var(--ink); color: var(--on-ink); }
   background: var(--surface); border: 1.5px solid transparent;
 }
 .day.is-today { border-color: var(--ink); }
+.day.is-done { border-color: var(--mon); }
 /* Days already behind us: still readable, no longer asking for attention. */
 .day.is-past { background: color-mix(in srgb, var(--surface) 55%, transparent); }
 .day.is-past > * { opacity: .5; }
@@ -1518,7 +1519,7 @@ a.proj-row { text-decoration: none; }
             <span class="day-right"><button type="button" class="text-btn" data-act="off-undo" data-val="${d}">Take it back</button></span></span></div></section>`;
         continue;
       }
-      h += `<section class="day ${S.simDay === d ? 'is-today' : ''}${isPast(d) ? ' is-past' : ''} ${isOpen ? 'is-open' : 'is-closed'}" data-day="${d}" data-zone="${d}" aria-label="${FULL[d]}, ${esc(th.name)}">
+      h += `<section class="day ${S.simDay === d ? 'is-today' : ''}${tasks.length && !openT.length ? ' is-done' : ''}${isPast(d) ? ' is-past' : ''} ${isOpen ? 'is-open' : 'is-closed'}" data-day="${d}" data-zone="${d}" aria-label="${FULL[d]}, ${esc(th.name)}">
         <button type="button" class="day-toggle" data-act="toggle-day" data-val="${d}" aria-expanded="${isOpen}" aria-controls="day-${d}">
           <span class="day-head">
             <span class="day-name"><span>${themeIcon(d)}<strong>${FULL[d]}</strong></span><small>${esc(th.name)}</small></span>
