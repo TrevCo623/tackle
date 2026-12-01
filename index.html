@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1795464278">
+<meta name="tackle-build" content="1796157935">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -116,6 +116,10 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .off-tasks { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .off-task { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .off-task small { display: inline-flex; color: var(--muted); }
+.choice.choice-row { padding: 9px 14px; gap: 12px; border-radius: 14px; }
+.choice-list.pdel-list { gap: 6px; margin-bottom: 20px; }
+.choice.choice-row strong { font-size: 15px; }
+
 .choice-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .remove-task.is-plain { background: none; padding: 0; margin-top: 4px; }
 .remove-task.is-plain .ptile { background: var(--card); }
@@ -2113,6 +2117,19 @@ a.proj-row { text-decoration: none; }
   function confirmProjectSheet() {
     const p = S.projects[sheet.index];
     const n = S.tasks.filter((t) => t.tag === p.name).length;
+    const open = S.tasks.filter((t) => t.tag === p.name && t.status !== 'done');
+    if (open.length) {
+      // Open tasks need a new home: pick another project (or none). They keep their days.
+      const others = S.projects.filter((x) => x.name !== p.name);
+      const to = sheet.to === undefined ? '' : sheet.to;
+      const opt = (val, label, icon) => `<button type="button" class="choice choice-row${to === val ? ' is-on' : ''}" role="radio" aria-checked="${to === val}" data-act="pdel-to" data-val="${esc(val)}"><span class="radio" aria-hidden="true"></span>${icon}<strong>${esc(label)}</strong></button>`;
+      return head('Delete ' + esc(p.name) + '?')
+        + `<p class="lede stale-lede">It has ${open.length} open ${open.length === 1 ? 'task' : 'tasks'}. Which project should ${open.length === 1 ? 'it' : 'they'} move to? ${open.length === 1 ? 'It keeps its day' : 'They keep their days'}.</p>`
+        + '<div class="off-tasks">' + open.map((t) => `<div class="off-task">${tile(t.tag, true)}<span>${esc(t.label)}</span></div>`).join('') + '</div>'
+        + '<div class="choice-list pdel-list" role="radiogroup" aria-label="Move tasks to">' + others.map((x) => opt(x.name, x.name, tile(x.name, true))).join('') + opt('', 'No project', tile('', true)) + '</div>'
+        + `<div class="confirm-btns"><button type="button" class="ghost-btn" data-act="project-keep">Keep it</button>
+          <button type="button" class="danger-btn" data-act="project-delete">Delete</button></div>`;
+    }
     return head('Delete ' + esc(p.name) + '?') + `<div class="remove-task">${tile(p.name)}<span>${esc(p.name)}</span></div>
       <p class="hint">${n ? `Its ${n} ${n === 1 ? 'task stays' : 'tasks stay'} where they are, with no project.` : 'It has no tasks.'}</p>
       <div class="confirm-btns"><button type="button" class="ghost-btn" data-act="project-keep">Keep it</button>
@@ -2392,16 +2409,18 @@ a.proj-row { text-decoration: none; }
       case 'sheet-back': openSheet(sheet.back); return;
       case 'project-new': openSheet({ kind: 'project', page: sheet.page, back: sheet, draft: { name: '', icon: 'flag' } }); $('#p-name').focus(); return;
       case 'project-edit': { const p = S.projects[+val]; openSheet({ kind: 'project', page: sheet.page, index: +val, back: sheet, draft: { name: p.name, icon: p.icon, day: p.day } }); return; }
+      case 'pdel-to': sheet.to = val; renderSheet(); return;
       case 'project-del-ask': openSheet({ kind: 'confirm-project', index: sheet.index, back: sheet.back }); return;
       case 'project-keep': openSheet(sheet.back && sheet.back.kind === 'projects' ? sheet.back : { kind: 'projects', page: true }); return;
       case 'project-delete': {
-        const p = S.projects[sheet.index];
-        S.tasks.forEach((t) => { if (t.tag === p.name) t.tag = ''; });
-        retagDrafts(sheet, p.name, '');
+        const p = S.projects[sheet.index], to = sheet.to || '';
+        const moved = S.tasks.filter((t) => t.tag === p.name && t.status !== 'done').length;
+        S.tasks.forEach((t) => { if (t.tag === p.name) t.tag = t.status === 'done' ? '' : to; });
+        retagDrafts(sheet, p.name, to);
         ['today', 'week', 'all', 'sum'].forEach((k) => { if (S.filters[k] === p.name) S.filters[k] = 'All'; });
         S.projects.splice(sheet.index, 1);
         const back = sheet.back && sheet.back.kind === 'projects' ? sheet.back : { kind: 'projects', back: null };
-        openSheet(back); toast(p.name + ' deleted'); break;
+        openSheet(back); toast(p.name + ' deleted', false, { pre: 'Project', title: 'Deleted', sub: moved ? `${moved} ${moved === 1 ? 'task' : 'tasks'} moved to ${to || 'No project'}` : p.name }); break;
       }
       case 'p-icon': sheet.draft.icon = val; renderSheet(); return;
       case 'p-day': sheet.draft.day = val || null; renderSheet(); return;
