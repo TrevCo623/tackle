@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1797890363">
+<meta name="tackle-build" content="1797890792">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -162,6 +162,22 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .wk-step strong { font-size: 15px; font-weight: 500; }
 .wk-step small { font-size: 12px; color: var(--muted); }
 .day-pick-btn:disabled { opacity: .4; cursor: default; }
+.mcal-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
+.mcal-head strong { font-size: 16px; font-weight: 600; }
+.mcal { display: grid; gap: 4px; }
+.mcal-dow { text-align: center; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); padding-bottom: 2px; }
+.mcal-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 54px; border: 1.5px solid transparent; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+.mcal-num { font-size: 15px; font-variant-numeric: tabular-nums; }
+.mcal-sub { font-size: 11px; line-height: 13px; min-height: 13px; color: var(--muted); }
+.mcal-day.is-other .mcal-num { color: var(--muted); }
+.mcal-day.is-gone { background: transparent; color: var(--line2); cursor: default; }
+.mcal-day.is-gone .mcal-num { color: var(--faint); }
+.mcal-day.is-off { border: 1px dashed var(--line2); }
+.mcal-day.is-today .mcal-num { font-weight: 700; }
+.mcal-day.is-cur { border-color: var(--line2); }
+.mcal-day.is-sel { background: var(--ink); color: var(--bg); }
+.mcal-day.is-sel .mcal-sub { color: var(--bg); opacity: .8; }
+.mcal-key { margin: 10px 0 0; }
 .choice-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .remove-task.is-plain { background: none; padding: 0; margin-top: 4px; }
 .remove-task.is-plain .ptile { background: var(--card); }
@@ -2072,16 +2088,83 @@ a.proj-row { text-decoration: none; }
       <button type="button" class="cal-nav fwd" data-act="${act}" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div>`;
   }
 
+  /* ---------- Change the day: Tomorrow / Next week / Let me choose (a month calendar) ---------- */
+  // The next themed, not-off day after today, possibly next week.
+  function nextOpenDay() {
+    const start = WEEKDAYS.includes(S.simDay) || ALLDAYS.indexOf(S.simDay) >= 0 ? ALLDAYS.indexOf(S.simDay) : -1;
+    for (let wo = 0; wo < MAX_WEEKS; wo++) for (const d of WEEKDAYS) {
+      if (wo === 0 && ALLDAYS.indexOf(d) <= start) continue;
+      if (!isOffW(wo, d)) return { wo, d };
+    }
+    return { wo: 1, d: WEEKDAYS[0] };
+  }
+  const dayLabel = (wo, d) => FULL[d] + ', ' + fmt(dayDate(wo, d));
+  function whenSheet(t, closeBtn) {
+    const tm = nextOpenDay(), nwo = Math.max(weekOffsetOf(t), 0) + 1, nd = nextWeekDay(t);
+    const isTomorrow = tm.wo === 0 || (tm.wo === 1 && !WEEKDAYS.some((x) => ALLDAYS.indexOf(x) > ALLDAYS.indexOf(S.simDay)));
+    const literal = dayDate(tm.wo, tm.d) - new Date(new Date().toDateString()) <= 864e5 * 1.5;
+    const opts = [
+      ['tomorrow', literal ? 'Tomorrow' : 'Next workday', dayLabel(tm.wo, tm.d) + ' · ' + THEMES[tm.d].name],
+      ['next', nwo === 1 ? 'Next week' : 'The week after', dayLabel(nwo, nd) + ' · ' + THEMES[nd].name],
+      ['choose', 'Let me choose', 'Pick any day on the calendar.']];
+    const pick = sheet.when || 'tomorrow';
+    let h = `<div class="sheet-head"><div class="preview-chip"><button type="button" class="back-btn" data-act="menu-back" aria-label="Back">${ICON.back}</button><h2 id="sheet-h" class="move-title">Move “${esc(t.label)}”</h2></div>${closeBtn}</div>`;
+    h += `<p class="hint">Now on ${dayLabel(weekOffsetOf(t), t.day)}.</p>`;
+    h += '<div class="choice-list" role="radiogroup" aria-label="When">' + opts.map(([v, title, sub]) => `<button type="button" class="choice${v === pick ? ' is-on' : ''}" role="radio" aria-checked="${v === pick}" data-act="when-pick" data-val="${v}"><span class="radio" aria-hidden="true"></span><span class="choice-text"><strong>${title}</strong><small>${esc(sub)}</small></span></button>`).join('') + '</div>';
+    const go = pick === 'tomorrow' ? `${tm.wo}:${tm.d}` : pick === 'next' ? `${nwo}:${nd}` : '';
+    h += pick === 'choose'
+      ? '<button type="button" class="primary del-go" data-act="when-cal">Open the calendar</button>'
+      : `<button type="button" class="primary del-go" data-act="when-go" data-val="${go}">Move to ${pick === 'tomorrow' && literal ? 'tomorrow' : dayLabel(...go.split(':').map((x, i) => i ? x : +x))}</button>`;
+    return h;
+  }
+  // Month calendar in a sheet: themed days only, past and off days can't be picked.
+  function calSheet(t, closeBtn) {
+    const cur = { wo: weekOffsetOf(t), d: t.day };
+    const sel = sheet.calPick;
+    const view = sheet.calMonth || isoDay(dayDate(sel ? sel.wo : cur.wo, sel ? sel.d : cur.d)).slice(0, 7);
+    const [y, m] = view.split('-').map(Number);
+    const first = new Date(y, m - 1, 1), last = new Date(y, m, 0);
+    const start = new Date(first); start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+    const prevOk = new Date(y, m - 1, 0) >= mondayDate(weekIso(0)), nextOk = weekOffsetOfIso(isoDay(new Date(y, m, 1))) < MAX_WEEKS;
+    const cols = ALLDAYS.filter((x) => THEMES[x]);
+    let h = `<div class="sheet-head"><div class="preview-chip"><button type="button" class="back-btn" data-act="cal-back" aria-label="Back">${ICON.back}</button><h2 id="sheet-h" class="move-title">Pick a day</h2></div>${closeBtn}</div>`;
+    h += `<div class="mcal-head"><button type="button" class="cal-nav" data-act="mcal-month" data-val="-1" aria-label="Previous month"${prevOk ? '' : ' disabled'}>${ICON.back}</button>
+      <strong>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</strong>
+      <button type="button" class="cal-nav fwd" data-act="mcal-month" data-val="1" aria-label="Next month"${nextOk ? '' : ' disabled'}>${ICON.back}</button></div>`;
+    h += `<div class="mcal" role="grid" style="grid-template-columns: repeat(${cols.length}, minmax(0, 1fr))">` + cols.map((x) => `<span class="mcal-dow">${FULL[x].slice(0, 3)}</span>`).join('');
+    for (let wk = new Date(start); wk <= last; wk.setDate(wk.getDate() + 7)) {
+      const wo = weekOffsetOfIso(isoDay(wk));
+      for (const d of cols) {
+        const dt = new Date(wk); dt.setDate(wk.getDate() + ALLDAYS.indexOf(d));
+        const ok = wo >= 0 && wo < MAX_WEEKS && !(wo === 0 && isPast(d)) && !isOffW(wo, d);
+        const off = wo >= 0 && isOffW(wo, d);
+        const isCur = wo === cur.wo && d === cur.d, isSel = sel && wo === sel.wo && d === sel.d;
+        const isToday = wo === 0 && d === S.simDay;
+        const n = ok ? S.tasks.filter((x) => inWeek(x, wo) && dayIn(x, wo) === d && (wo > 0 && x.repeat ? true : x.status !== 'done')).length : 0;
+        const cls = ['mcal-day', dt.getMonth() === m - 1 ? '' : 'is-other', ok ? '' : 'is-gone', off ? 'is-off' : '', isToday ? 'is-today' : '', isCur ? 'is-cur' : '', isSel ? 'is-sel' : ''].filter(Boolean).join(' ');
+        const inner = `<span class="mcal-num">${dt.getDate()}</span><span class="mcal-sub">${off ? 'Off' : isCur ? 'Now' : n ? n : ''}</span>`;
+        h += ok ? `<button type="button" class="${cls}" role="gridcell" data-act="mcal-pick" data-val="${wo}:${d}" aria-pressed="${!!isSel}" aria-label="${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${n ? ', ' + n + ' tasks' : ''}">${inner}</button>`
+          : `<span class="${cls}" role="gridcell">${inner}</span>`;
+      }
+    }
+    h += '</div><p class="hint mcal-key">The number is how many tasks are already on that day.</p>';
+    const ready = sel && !(sel.wo === cur.wo && sel.d === cur.d);
+    h += `<button type="button" class="primary del-go" data-act="when-go" data-val="${ready ? sel.wo + ':' + sel.d : ''}"${ready ? '' : ' disabled'}>${ready ? 'Move to ' + dayLabel(sel.wo, sel.d) : 'Pick a day'}</button>`;
+    return h;
+  }
+
   function menuSheet() {
     const t = byId(sheet.id);
     if (!t) return head('Task not found');
     const closeBtn = `<button type="button" class="icon-btn" data-act="close-sheet" aria-label="Close">${ICON.close}</button>`;
+    if (sheet.step === 'when') return whenSheet(t, closeBtn);
+    if (sheet.step === 'cal') return calSheet(t, closeBtn);
     if (sheet.step !== 'move') {
       const doneLabel = t.status === 'done' ? 'Mark as to do' : 'Mark as done';
       return `<div class="sheet-head"><div class="preview-chip">${tile(t.tag)}<h2 id="sheet-h">${esc(t.label)}</h2></div>${closeBtn}</div>
         <div class="menu-list">
-        <button type="button" data-act="menu-move">${ICON.arrow}Move to another day<span class="chev">${ICON.chev}</span></button>
-        ${live(t) && !sheet.plan ? `<button type="button" data-act="menu-next">${ICON.nextwk}${t.repeat ? 'Skip to next week' : 'Move to next week'}</button>` : ''}
+        <button type="button" data-act="menu-move">${ICON.arrow}${t.repeat || sheet.plan ? 'Move to another day' : 'Change the day'}<span class="chev">${ICON.chev}</span></button>
+        ${t.repeat && live(t) && !sheet.plan ? `<button type="button" data-act="menu-next">${ICON.nextwk}Skip to next week</button>` : ''}
         <button type="button" data-act="menu-edit">${ICON.edit}Edit task</button>
         <button type="button" data-act="menu-done">${ICON.check}${doneLabel}</button>
         <button type="button" class="danger" data-act="menu-delete">${ICON.trash}Delete task</button></div>`;
@@ -2563,12 +2646,26 @@ a.proj-row { text-decoration: none; }
         S.tasks.splice(i, 1); save(); closeSheet(); render(); toast('Task deleted', true, { pre: 'Task', title: 'Deleted', sub: lastDeleted.task.label }); return;
       }
       case 'undo':
-        if (lastDeleted && lastDeleted.skip) { const k = lastDeleted.skip, t = byId(k.id); if (t) Object.assign(t, { day: k.day, next: k.next, home: k.home, status: k.status }); lastDeleted = null; $('#toast').hidden = true; }
+        if (lastDeleted && lastDeleted.skip) { const k = lastDeleted.skip, t = byId(k.id); if (t) Object.assign(t, { day: k.day, next: k.next, home: k.home, status: k.status }, 'week' in k ? { week: k.week } : {}); lastDeleted = null; $('#toast').hidden = true; }
         else if (lastDeleted) { S.tasks.splice(lastDeleted.i, 0, lastDeleted.task); lastDeleted = null; $('#toast').hidden = true; }
         break;
       case 'menu': openSheet({ kind: 'menu', id, to: null, scope: 'week', plan: el.dataset.ctx === 'plan' }); return;
-      case 'menu-move': sheet.step = 'move'; renderSheet(); return;
+      case 'menu-move': { const m = byId(sheet.id); sheet.step = !m.repeat && !sheet.plan ? 'when' : 'move'; sheet.when = null; renderSheet(); return; }
       case 'menu-back': sheet.step = null; sheet.to = null; renderSheet(); return;
+      case 'when-pick': sheet.when = val; renderSheet(); return;
+      case 'when-cal': sheet.step = 'cal'; sheet.calPick = null; sheet.calMonth = null; renderSheet(); return;
+      case 'cal-back': sheet.step = 'when'; renderSheet(); return;
+      case 'mcal-month': { const cur = sheet.calMonth || isoDay(dayDate(weekOffsetOf(byId(sheet.id)), byId(sheet.id).day)).slice(0, 7); const [y, mm] = cur.split('-').map(Number); sheet.calMonth = isoDay(new Date(y, mm - 1 + (+val), 1)).slice(0, 7); renderSheet(); return; }
+      case 'mcal-pick': { const [w, d] = val.split(':'); sheet.calPick = { wo: +w, d }; renderSheet(); return; }
+      case 'when-go': {
+        if (!val) return;
+        const m = byId(sheet.id), [w, d] = val.split(':'), wo = +w;
+        lastDeleted = { skip: { id: m.id, day: m.day, next: m.next, home: m.home, status: m.status, week: m.week || null } };
+        learn(m.tag, d); placeTask(m, wo, d); m.home = null;
+        save(); closeSheet(); render();
+        toast('Moved', true, { pre: 'Moved to', title: wo === 0 && d === S.simDay ? 'Today' : FULL[d], sub: fmt(dayDate(wo, d)) + ' · ' + m.label });
+        return;
+      }
       case 'm-day': sheet.to = val; renderSheet(); return;
       case 'm-wo': sheet.wo = Math.max(0, +val); renderSheet(); return;
       case 'm-scope': sheet.scope = val; renderSheet(); return;
