@@ -1,5 +1,5 @@
 <title>Tackle Prototype</title>
-<meta name="claude:search" content="A phone-sized weekly planner where tasks live on themed days. Today lists what to tackle, the Plan tab switches between a Week view and a Month grid for planning weeks ahead, and weekly Wrap and Plan flows close and set up each week. Quiet off-white paper look with heavy black display headlines.">
+<meta name="claude:search" content="A phone-sized weekly planner where tasks live on themed days. Today lists what to tackle, the Plan tab steps week by week (This week, Next week, Week of Jan 4) to plan ahead, and weekly Wrap and Plan flows close and set up each week. Quiet off-white paper look with heavy black display headlines.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -122,27 +122,16 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .cal-nav.fwd svg { transform: scaleX(-1); }
 .cal-nav:disabled { opacity: .3; cursor: default; }
 .cal-step .text-btn { padding: 0 6px; font-size: 14px; }
-.month { margin: 4px 0 24px; }
-.cal-bar + .dd-row { margin-top: -8px; }
-.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.m-dow { text-align: center; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); padding-bottom: 4px; }
-.m-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 6px 2px; border: 1.5px solid transparent; border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
-.m-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 14px; font-variant-numeric: tabular-nums; }
-.m-day.is-today .m-num { background: var(--ink); color: var(--bg); }
-.m-day.is-sel { border-color: var(--ink); background: var(--card); }
-.m-day.is-free, .m-day.is-gone { background: transparent; color: var(--muted); cursor: default; }
-.m-day.is-other .m-num { color: var(--muted); }
-.m-day.is-off { background: transparent; border: 1px dashed var(--line2); }
-.m-day.is-off.is-sel { border: 1.5px solid var(--ink); }
-.m-count { font-size: 12px; line-height: 1.2; color: var(--text2); text-align: center; }
-.m-day.is-sel .m-count { color: var(--ink); }
-.m-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
-.m-tag { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; background: var(--card); color: var(--ink); }
-.m-day.is-sel .m-tag { background: var(--surface); }
-.m-tag:empty::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
-.m-tags b { font-size: 10px; font-weight: 500; color: var(--muted); }
-.m-off { color: var(--muted); } .m-off svg { width: 14px; height: 14px; }
-.m-sel .plan-plus { margin-top: 4px; }
+.wk-label { min-width: 104px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: center; cursor: pointer; }
+.wk-label:disabled { cursor: default; }
+.pday { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.pday > .ticon, .pday > svg { margin-top: 3px; flex-shrink: 0; }
+.pday-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pday-text strong { font-size: 17px; font-weight: 600; }
+.pday-date { font-weight: 400; color: var(--text2); }
+.pday-text small { font-size: 13.5px; color: var(--text2); }
+.pday-count { font-size: 13.5px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day.is-off .pday > svg { width: 18px; height: 18px; color: var(--muted); }
 .week-back { margin: -12px 0 20px; }
 .wcard.is-ghost { opacity: .6; }
 .wcard.is-ghost .wcard-main { cursor: default; }
@@ -1534,7 +1523,6 @@ a.proj-row { text-decoration: none; }
   /* ---------- Plan: Week or Month, switched like a calendar app's view menu ---------- */
   const MAX_WEEKS = 26;
   const weekName = (wo) => wo === 0 ? 'This week' : wo === 1 ? 'Next week' : 'Week of ' + fmt(dayDate(wo, 'Mon'));
-  const viewDD = () => dd('plan-view', '', S.planView === 'month' ? 'month' : 'week', [['week', 'Week'], ['month', 'Month']], 'Calendar view').replace(' is-set', '');
   const ORD_ST = { doing: 0, todo: 1, done: 2 };
   // Tasks on a day of a given week. Repeating tasks in a later week are shown read-only (status To do).
   const ro = (t, wo) => wo > 0 && t.repeat;
@@ -1547,30 +1535,22 @@ a.proj-row { text-decoration: none; }
     const th = THEMES[d];
     const tasks = tasksOn(wo, d, f);
     const openT = tasks.filter((t) => stat(t, wo) !== 'done');
-    const waiting = openT.filter((t) => t.dep).length;
-    const doneN = tasks.length - openT.length;
     const isOpen = force || dayOpen(d, wo);
-    const parts = [];
-    if (!tasks.length) parts.push('Nothing planned');
-    else {
-      parts.push(openT.length ? `${openT.length} open ${openT.length === 1 ? 'task' : 'tasks'}` : `<span class="all-done">${ICON.tick}All done</span>`);
-      if (waiting) parts.push(`${waiting} waiting`);
-      if (doneN && openT.length) parts.push(`${doneN} done`);
-    }
+    // Right side: the open-task count, or a green "All done".
+    const count = !tasks.length ? '' : openT.length ? `${openT.length} ${openT.length === 1 ? 'task' : 'tasks'}` : `<span class="all-done">${ICON.tick}All done</span>`;
+    const title = (icon, sub) => `<span class="pday">${icon}<span class="pday-text"><strong>${FULL[d]} <span class="pday-date">${fmt(dayDate(wo, d))}</span></strong><small>${sub}</small></span></span>`;
     if (isOffW(wo, d)) {
       return `<section class="day is-off is-closed" data-day="${d}" aria-label="${FULL[d]}, off">
-        <div class="day-toggle"><span class="day-head"><span class="day-name"><span>${ICON.moon}<strong>${FULL[d]}</strong></span><small>Off${wo ? ' · ' + fmt(dayDate(wo, d)) : ' this week'}</small></span>
+        <div class="day-toggle"><span class="day-head">${title(ICON.moon, 'Off')}
           <span class="day-right"><button type="button" class="text-btn" data-act="off-undo" data-val="${wo}:${d}">Take it back</button></span></span></div></section>`;
     }
     const past = wo === 0 && isPast(d);
     const isToday = wo === 0 && S.simDay === d;
     let h = `<section class="day ${isToday ? 'is-today' : ''}${tasks.length && !openT.length ? ' is-done' : ''}${past && !openT.length ? ' is-past' : ''} ${isOpen ? 'is-open' : 'is-closed'}" data-day="${d}"${wo === 0 ? ` data-zone="${d}"` : ''} aria-label="${FULL[d]}, ${esc(th.name)}">
       <${force ? 'div' : 'button type="button"'} class="day-toggle"${force ? '' : ` data-act="toggle-day" data-val="${d}" aria-expanded="${isOpen}" aria-controls="day-${d}"`}>
-        <span class="day-head">
-          <span class="day-name"><span>${themeIcon(d)}<strong>${FULL[d]}</strong></span><small>${esc(th.name)}</small></span>
-          <span class="day-right">${isToday ? '<span class="pill">Today</span>' : `<span class="day-date">${fmt(dayDate(wo, d))}</span>`}${force ? '' : `<span class="chev-day">${ICON.chev}</span>`}</span>
+        <span class="day-head">${title(themeIcon(d), (isToday ? 'Today · ' : '') + esc(th.name))}
+          <span class="day-right"><span class="pday-count">${count}</span>${force ? '' : `<span class="chev-day">${ICON.chev}</span>`}</span>
         </span>
-        <span class="day-sum"><span class="day-sum-text">${parts.join(' · ')}</span></span>
       </${force ? 'div' : 'button'}>`;
     if (isOpen) {
       h += `<div id="day-${d}" class="day-body">`;
@@ -1595,16 +1575,13 @@ a.proj-row { text-decoration: none; }
   }
 
   function renderWeek() {
-    return S.planView === 'month' ? renderMonth() : renderWeekView();
-  }
-
-  function renderWeekView() {
     const f = S.filters.week, wo = Math.min(S.planWeek || 0, MAX_WEEKS - 1);
     const range = `${FULL[WEEKDAYS[0]]} ${fmt(dayDate(wo, WEEKDAYS[0]))} – ${FULL[WEEKDAYS[WEEKDAYS.length - 1]]} ${fmt(dayDate(wo, WEEKDAYS[WEEKDAYS.length - 1]))}`;
-    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>${esc(weekName(wo))}</h1></header>`;
-    h += `<div class="cal-bar"><div class="cal-dds">${viewDD()}${projDD('week')}</div><div class="cal-step">
+    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>Plan</h1></header>`;
+    // ‹ This week › steps through weeks; the label names the week, and tapping it comes back to this one.
+    h += `<div class="cal-bar"><div class="cal-dds">${projDD('week')}</div><div class="cal-step">
       <button type="button" class="cal-nav" data-act="pw-step" data-val="${wo - 1}" aria-label="Earlier week"${wo > 0 ? '' : ' disabled'}>${ICON.back}</button>
-      ${wo ? '<button type="button" class="text-btn" data-act="pw-step" data-val="0">Today</button>' : ''}
+      <button type="button" class="wk-label" data-act="pw-step" data-val="0"${wo ? ' aria-label="Back to this week"' : ' disabled'}>${esc(weekName(wo))}</button>
       <button type="button" class="cal-nav fwd" data-act="pw-step" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div></div>`;
     if (wo === 0) {
       const wk = S.tasks.filter((t) => live(t) && WEEKDAYS.includes(t.day));
@@ -1616,50 +1593,6 @@ a.proj-row { text-decoration: none; }
     h += '<div class="days" id="days">' + WEEKDAYS.map((d) => dayCardHTML(wo, d, f)).join('');
     const offs = ALLDAYS.filter((x) => !THEMES[x]);
     h += (offs.length ? `<section class="day off-col" aria-label="Free days"><p class="off">${offs.join(', ')} · Free</p></section>` : '') + '</div>';
-    return h;
-  }
-
-  // Month: a grid of the month (weeks already gone are muted), each day with its open tasks as project dots.
-  // Tap a day to see it below, as a day card.
-  function renderMonth() {
-    const f = S.filters.week;
-    const sel = S.planDay || { wo: 0, d: WEEKDAYS.includes(S.simDay) && !isPast(S.simDay) ? S.simDay : (WEEKDAYS.find((x) => !isPast(x)) || WEEKDAYS[0]) };
-    const view = S.calMonth || isoDay(dayDate(sel.wo, sel.d)).slice(0, 7);
-    const [y, m] = view.split('-').map(Number);
-    const first = new Date(y, m - 1, 1), last = new Date(y, m, 0);
-    const start = new Date(first); start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
-    const thisMon = mondayDate(weekIso(0));
-    const prevOk = new Date(y, m - 1, 0) >= thisMon, nextOk = weekOffsetOfIso(isoDay(new Date(y, m, 1))) < MAX_WEEKS;
-    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${y}</p></div><h1>${first.toLocaleDateString('en-US', { month: 'long' })}</h1></header>`;
-    h += `<div class="cal-bar"><div class="cal-dds">${viewDD()}${projDD('week')}</div><div class="cal-step">
-      <button type="button" class="cal-nav" data-act="cal-month" data-val="-1" aria-label="Previous month"${prevOk ? '' : ' disabled'}>${ICON.back}</button>
-      ${view !== isoDay(new Date()).slice(0, 7) ? '<button type="button" class="text-btn" data-act="cal-today">Today</button>' : ''}
-      <button type="button" class="cal-nav fwd" data-act="cal-month" data-val="1" aria-label="Next month"${nextOk ? '' : ' disabled'}>${ICON.back}</button></div></div>`;
-    const cols = ALLDAYS.filter((x) => THEMES[x]);
-    h += `<section class="month" aria-label="Month"><div class="month-grid" role="grid" style="grid-template-columns: repeat(${cols.length}, minmax(0, 1fr))">` + cols.map((x) => `<span class="m-dow">${FULL[x].slice(0, 3)}</span>`).join('');
-    for (let wk = new Date(start); wk <= last; wk.setDate(wk.getDate() + 7)) {
-      const wo = weekOffsetOfIso(isoDay(wk)), ok = wo >= 0 && wo < MAX_WEEKS;
-      for (let i = 0; i < 7; i++) {
-        if (!THEMES[ALLDAYS[i]]) continue;
-        const dt = new Date(wk); dt.setDate(wk.getDate() + i);
-        const day = ALLDAYS[i], themed = !!THEMES[day], inMonth = dt.getMonth() === m - 1;
-        const gone = !ok || (wo === 0 && isPast(day) && !isOff(day));
-        const off = ok && themed && isOffW(wo, day);
-        const list = ok && themed && !off ? tasksOn(wo, day, f).filter((t) => stat(t, wo) !== 'done') : [];
-        const isToday = wo === 0 && day === S.simDay;
-        const isSel = ok && sel.wo === wo && sel.d === day;
-        const cls = ['m-day', inMonth ? '' : 'is-other', themed ? '' : 'is-free', gone ? 'is-gone' : '', off ? 'is-off' : '', isToday ? 'is-today' : '', isSel ? 'is-sel' : ''].filter(Boolean).join(' ');
-        const marks = off ? `<span class="m-off">${ICON.moon}</span>`
-          : list.length ? `<span class="m-count">${list.length} ${list.length === 1 ? 'task' : 'tasks'}</span>` : '';
-        const label = dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (off ? ', off' : list.length ? `, ${list.length} open` : '');
-        h += ok && themed && !gone
-          ? `<button type="button" class="${cls}" role="gridcell" data-act="m-pick" data-val="${wo}:${day}" aria-label="${label}" aria-pressed="${isSel}"><span class="m-num">${dt.getDate()}</span>${marks}</button>`
-          : `<span class="${cls}" role="gridcell" aria-label="${label}"><span class="m-num">${dt.getDate()}</span>${gone ? '' : marks}</span>`;
-      }
-    }
-    h += '</div></section>';
-    // The picked day, below the grid.
-    h += `<div class="days m-sel">${dayCardHTML(sel.wo, sel.d, f, true)}</div>`;
     return h;
   }
 
@@ -2542,9 +2475,8 @@ a.proj-row { text-decoration: none; }
       case 'add': case 'plan-add': {
         const f = S.filters[view() === 'week' ? 'week' : view() === 'all' ? 'all' : 'today'];
         const tag = f && f !== 'All' && S.projects.some((p) => p.name === f) ? f : '';
-        const mp = view() === 'week' && S.planView === 'month' && S.planDay;
-        const wo = mp ? mp.wo : view() === 'week' ? (S.planWeek || 0) : 0;
-        openSheet({ kind: 'task', mode: 'add', dayTouched: !!mp, draft: { label: '', tag, day: mp ? mp.d : wo ? firstOpenDay(wo, autoDay('', tag)) : autoDay('', tag), wo, status: 'todo', dep: '', repeat: false, notes: '' } }); $('#f-label').focus(); return;
+        const wo = view() === 'week' ? (S.planWeek || 0) : 0;
+        openSheet({ kind: 'task', mode: 'add', draft: { label: '', tag, day: wo ? firstOpenDay(wo, autoDay('', tag)) : autoDay('', tag), wo, status: 'todo', dep: '', repeat: false, notes: '' } }); $('#f-label').focus(); return;
       }
       case 'day-open': sheet.dayOpen = true; renderSheet(); return;
       case 'd-wo': sheet.draft.wo = Math.max(0, +val); if (isOffW(sheet.draft.wo, sheet.draft.day)) sheet.draft.day = firstOpenDay(sheet.draft.wo, sheet.draft.day); renderSheet(); return;
@@ -2675,16 +2607,7 @@ a.proj-row { text-decoration: none; }
       case 'close-week': { const r = closeWeek(); window.scrollTo({ top: 0 }); if (r === 'late') { location.hash = 'today'; toast('Last week wrapped', false, { pre: 'Last week', title: 'Wrapped' }); return; } break; }
       case 'dismiss-closed': S.closed = null; if (!APP) S.simDay = 'Mon'; S.weekOpen = {}; if (APP) rollWeek(); location.hash = 'week'; break;
       case 'sim-day': S.simDay = val; S.showDone = false; S.weekOpen = {}; break;
-      case 'plan-view': break;
       case 'pw-step': S.planWeek = Math.max(0, Math.min(MAX_WEEKS - 1, +val)); window.scrollTo({ top: 0 }); break;
-      case 'cal-month': {
-        const sel = S.planDay || { wo: 0, d: S.simDay };
-        const cur = S.calMonth || isoDay(dayDate(sel.wo, WEEKDAYS.includes(sel.d) ? sel.d : 'Mon')).slice(0, 7);
-        const [y, m] = cur.split('-').map(Number), d = new Date(y, m - 1 + (+val), 1);
-        S.calMonth = isoDay(d).slice(0, 7); break;
-      }
-      case 'cal-today': S.calMonth = null; S.planDay = null; break;
-      case 'm-pick': { const [w, d] = val.split(':'); S.planDay = { wo: +w, d }; S.planWeek = +w; break; }
       case 'add-on': {
         const [w, dd2] = val.split(':'), wo = +w, f = S.filters.week;
         const tag = f && f !== 'All' && S.projects.some((p) => p.name === f) ? f : '';
@@ -2780,7 +2703,7 @@ a.proj-row { text-decoration: none; }
     if (el.dataset && el.dataset.carry) { const t = byId(el.dataset.carry); if (t) { carryOf(t).day = el.value; learn(t.tag, el.value); save(); render(); } }
     if (el.dataset && el.dataset.pdel && sheet) { sheet.each = Object.assign({}, sheet.each, { [el.dataset.pdel]: el.value }); renderSheet(); return; }
     if (el.dataset && el.dataset.stale && sheet) { sheet.pick[el.dataset.stale] = el.value; renderSheet(); return; }
-    if (el.dataset && el.dataset.dd) { const v = el.value, a = el.dataset.dd; if (a === 'filter') S.filters[el.dataset.scope] = v; else if (a === 'plan-view') { S.planView = v; S.calMonth = null; if (v === 'month') S.planDay = S.planWeek ? { wo: S.planWeek, d: WEEKDAYS[0] } : null; } else if (a === 'all-day') S.allDay = v; else if (a === 'sum-day') S.sumDay = v; save(); render(); }
+    if (el.dataset && el.dataset.dd) { const v = el.value, a = el.dataset.dd; if (a === 'filter') S.filters[el.dataset.scope] = v; else if (a === 'all-day') S.allDay = v; else if (a === 'sum-day') S.sumDay = v; save(); render(); }
     if (el.id === 'nudge-time') { S.nudgeTime = el.value; save(); render(); if (APP) APP.setNudgeTime(el.value); }
   });
 
