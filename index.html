@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1797891905">
+<meta name="tackle-build" content="1797892882">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -18,7 +18,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Archivo:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap">
 <style>
 /* Layout: one phone-width column, quiet paper ground, theme color only as small dots; fixed tab bar at the bottom. */
 :root {
@@ -33,7 +32,8 @@
   --scrim: rgba(28, 28, 26, 0.38); --shadow: 0 10px 30px rgba(28, 28, 26, 0.16);
   --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --display: "Gasoek One", "Archivo Black", Impact, "Arial Black", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* Two fonts (Dec 21): labels that used JetBrains Mono are now Archivo in tracked caps. */
+  --mono: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --system: -apple-system, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -831,7 +831,8 @@ a.proj-row { text-decoration: none; }
 .sheet form { display: flex; flex-direction: column; gap: 18px; }
 .grab { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line2); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sheet-head h2 { color: var(--ink); font-family: var(--display); font-size: 20px; font-weight: 400; text-transform: uppercase; letter-spacing: 0; line-height: 1.05; min-width: 0; }
+/* Sheet titles in Archivo; Gasoek is for page headlines and big numbers only (Dec 21). */
+.sheet-head h2 { color: var(--ink); font-family: var(--sans); font-size: 20px; font-weight: 600; text-transform: none; letter-spacing: -0.01em; line-height: 1.2; min-width: 0; }
 .icon-btn {
   flex-shrink: 0; width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent;
   display: flex; align-items: center; justify-content: center; color: var(--text2);
@@ -845,7 +846,7 @@ a.proj-row { text-decoration: none; }
 .targets .t-day { font-size: 17px; font-weight: 500; }
 .targets .t-theme { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .targets button[aria-pressed="true"] .t-theme { color: var(--on-ink); opacity: 0.85; }
-.move-title { color: var(--ink); font-family: var(--display) !important; font-size: 20px !important; font-weight: 400 !important; text-transform: uppercase !important; line-height: 1.05 !important; letter-spacing: 0 !important; }
+.move-title { color: var(--ink); font-family: var(--sans) !important; font-size: 20px !important; font-weight: 600 !important; text-transform: none !important; line-height: 1.2 !important; letter-spacing: -0.01em !important; }
 .primary[disabled] { background: var(--line); color: var(--muted); cursor: default; }
 .targets button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .options { display: flex; flex-direction: column; gap: 8px; }
