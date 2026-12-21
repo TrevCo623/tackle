@@ -122,17 +122,19 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .cadence { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .cad-chip { padding: 8px 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; }
 .cad-chip.is-on { background: var(--ink); color: var(--bg); }
-.cal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: -8px 0 -8px; }
+/* Plan bar: week stepper pill first, then the project dropdown, 8px apart (Trev, Dec 21) */
+.cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 -8px; }
 .cal-dds { display: flex; gap: 6px; min-width: 0; }
 .cal-dds label.dd { padding: 0 10px 0 12px; gap: 5px; }
-.cal-bar .cal-nav { width: 36px; height: 36px; }
-.cal-step { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.cal-bar .cal-nav { width: 28px; height: 36px; border-radius: 0; background: none; }
+.cal-bar .cal-nav svg { width: 14px; height: 14px; }
+.cal-step { display: inline-flex; align-items: center; min-height: 36px; padding: 0 6px; border-radius: 18px; background: var(--card); }
 .cal-nav { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--card); color: var(--ink); cursor: pointer; }
 .cal-nav svg { width: 16px; height: 16px; }
 .cal-nav.fwd svg { transform: scaleX(-1); }
 .cal-nav:disabled { opacity: .3; cursor: default; }
 .cal-step .text-btn { padding: 0 6px; font-size: 14px; }
-.wk-label { min-width: 104px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: center; cursor: pointer; }
+.wk-label { padding: 0 2px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; }
 .wk-label:disabled { cursor: default; }
 /* Day accordion head (Trev's spec, Dec 21): 28px theme icon, "Tuesday Dec 22" over the theme, count badge + chevron. */
 .day:has(> .day-toggle .pday) { padding: 13px 14px 13px 12px; }
@@ -1613,12 +1615,12 @@ a.proj-row { text-decoration: none; }
   function renderWeek() {
     const f = S.filters.week, wo = Math.min(S.planWeek || 0, MAX_WEEKS - 1);
     const range = `${FULL[WEEKDAYS[0]]} ${fmt(dayDate(wo, WEEKDAYS[0]))} – ${FULL[WEEKDAYS[WEEKDAYS.length - 1]]} ${fmt(dayDate(wo, WEEKDAYS[WEEKDAYS.length - 1]))}`;
-    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>Plan</h1></header>`;
+    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>${esc(weekName(wo))}</h1></header>`;
     // ‹ This week › steps through weeks; the label names the week, and tapping it comes back to this one.
-    h += `<div class="cal-bar"><div class="cal-dds">${projDD('week')}</div><div class="cal-step">
+    h += `<div class="cal-bar"><div class="cal-step">
       <button type="button" class="cal-nav" data-act="pw-step" data-val="${wo - 1}" aria-label="Earlier week"${wo > 0 ? '' : ' disabled'}>${ICON.back}</button>
       <button type="button" class="wk-label" data-act="pw-step" data-val="0"${wo ? ' aria-label="Back to this week"' : ' disabled'}>${esc(weekName(wo))}</button>
-      <button type="button" class="cal-nav fwd" data-act="pw-step" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div></div>`;
+      <button type="button" class="cal-nav fwd" data-act="pw-step" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div><div class="cal-dds">${projDD('week')}</div></div>`;
     if (wo === 0) {
       const wk = S.tasks.filter((t) => live(t) && WEEKDAYS.includes(t.day));
       if (wk.length && wk.every((t) => t.status === 'done')) h += celebrateHTML('week:' + (S.weekOf || ''), 'Great job!', 'You tackled every task this week.');
