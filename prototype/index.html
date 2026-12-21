@@ -141,6 +141,8 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .m-day.is-other .m-num { color: var(--muted); }
 .m-day.is-off { background: transparent; border: 1px dashed var(--line2); }
 .m-day.is-off.is-sel { border: 1.5px solid var(--ink); }
+.m-count { font-size: 12px; line-height: 1.2; color: var(--text2); text-align: center; }
+.m-day.is-sel .m-count { color: var(--ink); }
 .m-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
 .m-tag { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; background: var(--card); color: var(--ink); }
 .m-day.is-sel .m-tag { background: var(--surface); }
@@ -1659,10 +1661,12 @@ a.proj-row { text-decoration: none; }
       ${view !== isoDay(new Date()).slice(0, 7) ? '<button type="button" class="text-btn" data-act="cal-today">Today</button>' : ''}
       <button type="button" class="cal-nav fwd" data-act="cal-month" data-val="1" aria-label="Next month"${nextOk ? '' : ' disabled'}>${ICON.back}</button></div></div>`;
     h += `<div class="dd-row">${projDD('week')}</div>`;
-    h += '<section class="month" aria-label="Month"><div class="month-grid" role="grid">' + ALLDAYS.map((x) => `<span class="m-dow">${x[0]}</span>`).join('');
+    const cols = ALLDAYS.filter((x) => THEMES[x]);
+    h += `<section class="month" aria-label="Month"><div class="month-grid" role="grid" style="grid-template-columns: repeat(${cols.length}, minmax(0, 1fr))">` + cols.map((x) => `<span class="m-dow">${FULL[x].slice(0, 3)}</span>`).join('');
     for (let wk = new Date(start); wk <= last; wk.setDate(wk.getDate() + 7)) {
       const wo = weekOffsetOfIso(isoDay(wk)), ok = wo >= 0 && wo < MAX_WEEKS;
       for (let i = 0; i < 7; i++) {
+        if (!THEMES[ALLDAYS[i]]) continue;
         const dt = new Date(wk); dt.setDate(wk.getDate() + i);
         const day = ALLDAYS[i], themed = !!THEMES[day], inMonth = dt.getMonth() === m - 1;
         const gone = !ok || (wo === 0 && isPast(day) && !isOff(day));
@@ -1672,7 +1676,7 @@ a.proj-row { text-decoration: none; }
         const isSel = ok && sel.wo === wo && sel.d === day;
         const cls = ['m-day', inMonth ? '' : 'is-other', themed ? '' : 'is-free', gone ? 'is-gone' : '', off ? 'is-off' : '', isToday ? 'is-today' : '', isSel ? 'is-sel' : ''].filter(Boolean).join(' ');
         const marks = off ? `<span class="m-off">${ICON.moon}</span>`
-          : list.length ? `<span class="m-tags">${list.slice(0, 3).map((t) => `<i class="m-tag">${t.tag ? picon(projectOf(t.tag).icon, 11) : ''}</i>`).join('')}${list.length > 3 ? `<b>+${list.length - 3}</b>` : ''}</span>` : '';
+          : list.length ? `<span class="m-count">${list.length} ${list.length === 1 ? 'task' : 'tasks'}</span>` : '';
         const label = dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (off ? ', off' : list.length ? `, ${list.length} open` : '');
         h += ok && themed && !gone
           ? `<button type="button" class="${cls}" role="gridcell" data-act="m-pick" data-val="${wo}:${day}" aria-label="${label}" aria-pressed="${isSel}"><span class="m-num">${dt.getDate()}</span>${marks}</button>`
