@@ -941,6 +941,57 @@ a.proj-row { text-decoration: none; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes drop { from { transform: translate(-50%, -16px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .chev-day { transition: none; } .sheet, .toast, .notif { animation: none; } .switch::after { transition: none; } }
+/* ===== Airy look (Trev, Dec 21): more space, soft gray panels with no outlines on a white page, big corners, floating tab bar, light motion. Overrides the rules above. ===== */
+:root{--bg:#FFFFFF;--card:#F4F4F1;--surface:#ECECE8;--line:#ECECE7;--line2:#E2E2DC;--frame:#EDEDE8;--r-card:26px;--r-inner:18px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1E1E1C;--surface:#262624;--line:#2A2A27;--line2:#34342F}}
+.shell{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+#app{gap:34px;padding-top:40px}
+h1{font-size:40px!important;line-height:1.04!important;letter-spacing:-0.035em!important}
+h1.today-title{font-size:42px!important}
+.eyebrow{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--muted)}
+.section>.eyebrow,h2.eyebrow{font-size:14px;color:var(--ink);margin-bottom:12px}
+/* cards: soft gray, no outline, big corners */
+.day,.next-card,.donut-card,.stat,.cols,.before,.plan-day,.lands,.rhythm-mini,.day-list,.win,.hero,.choice,.closed{border:0!important;border-radius:var(--r-card)!important;background:var(--card)}
+.day{padding:20px 18px!important}
+.days{gap:12px}
+.day.is-today{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.day.is-done{box-shadow:inset 0 0 0 1.5px var(--mon)}
+.day.is-off{background:transparent!important;box-shadow:inset 0 0 0 1px var(--line2)}
+.wcard{background:var(--bg)!important;border-radius:var(--r-inner)!important;min-height:60px;padding-left:12px}
+.day-body{gap:14px;animation:airy-in .28s ease-out}
+.wcards{gap:8px}
+@keyframes airy-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.pday{gap:14px}
+.pday .ticon{width:46px;height:46px;border-radius:50%;background:var(--bg)}
+.pday .ticon svg{width:22px;height:22px}
+.pday-text strong{font-size:17px;font-weight:500;line-height:20px}
+.pday-text small{font-size:14px}
+.pday-badge{width:34px;height:34px;font-weight:500}
+/* rows on Today: no rules, more air */
+.row{min-height:72px;border-bottom:0}
+.section{gap:4px}
+/* pills and round buttons */
+label.dd{min-height:44px;padding:0 16px 0 18px;border-radius:22px;border:1px solid var(--line2);background:var(--bg);font-size:15px}
+.round-nav{width:46px;height:46px;border:1px solid var(--line2);background:var(--bg)}
+.plan-filter{margin:-12px 0 -6px}
+.plan-btn{border-radius:30px!important;padding:22px 24px!important}
+.primary{border-radius:999px!important;min-height:56px}
+.choice{padding:18px 20px!important}
+/* floating tab bar */
+.tabbar{bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 32px),398px);border:0;border-radius:32px;padding:6px 8px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 30px rgba(28,28,26,.10),0 0 0 1px var(--line)}
+.tab{min-height:56px;border-radius:26px}
+.tab[aria-current="page"]{background:var(--card)}
+.fab{width:62px;height:62px;border-radius:50%;bottom:calc(98px + env(safe-area-inset-bottom,0px));box-shadow:0 10px 30px rgba(28,28,26,.22)}
+/* sheets */
+.sheet{border-radius:32px 32px 0 0;padding-top:12px;gap:22px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+/* touch feedback so it feels alive */
+button,.wcard,.day-toggle,a.hero-link{transition:transform .12s ease,background-color .2s ease}
+button:active,.day-toggle:active,a.hero-link:active{transform:scale(.97)}
+.hero-big span,.tally small,.hero-more,.pday-text small{text-transform:none;letter-spacing:0}
+.hero-big span{font-family:var(--sans);font-size:17px;font-weight:400;line-height:1.35}
+.tally small{font-size:13px;opacity:1;color:var(--muted)}
+.tally-ico,.row-meta .pglyph{border:0;background:var(--bg);border-radius:50%}
+
 </style>
 <style>:root{padding-top:env(safe-area-inset-top,0px)}body{margin:0}[hidden]{display:none!important}</style>
 </head>
