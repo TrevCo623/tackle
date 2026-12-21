@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1797891311">
+<meta name="tackle-build" content="1797891882">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -28,7 +28,7 @@
   --amber: #B07A1E; --amber-text: #8A5A0E; --link: #3D5A80; --star: #C9962E; --star-line: #8A6418;
   --mon: #6E9274; --tue: #5B7BA6; --wed: #B08A4F; --fri: #9A6F84;
   --c-plan: #5B7BA6; --c-client: #B08A4F; --c-wrap: #9A6F84; --c-own: #6E9274;
-  --hero: #000000; --on-hero: #FFFFFF; --hero-line: #000000;
+  --hero: var(--card); --on-hero: var(--ink); --hero-line: var(--line2);
   --tint-mon: #B9D1BC; --tint-tue: #B7C9E2; --tint-wed: #E6CC9E; --tint-fri: #E3C5D3;
   --scrim: rgba(28, 28, 26, 0.38); --shadow: 0 10px 30px rgba(28, 28, 26, 0.16);
   --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
@@ -42,7 +42,7 @@
     --ink: #EDEDE6; --ink2: #DADAD2; --text2: #BDBDB4; --muted: #A5A59B; --faint: #7D7D75;
     --line: #33332F; --line2: #46463F; --on-ink: #191917;
     --amber: #D4A04A; --amber-text: #E0B263; --link: #A3BCDD; --star: #D9A740; --star-line: #E8C374;
-    --hero: #000000; --hero-line: #3A3A35; --scrim: rgba(0, 0, 0, 0.55); --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    --hero: var(--card); --on-hero: var(--ink); --hero-line: var(--line2); --scrim: rgba(0, 0, 0, 0.55); --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
 }
@@ -51,7 +51,7 @@
   --ink: #EDEDE6; --ink2: #DADAD2; --text2: #BDBDB4; --muted: #A5A59B; --faint: #7D7D75;
   --line: #33332F; --line2: #46463F; --on-ink: #191917;
   --amber: #D4A04A; --amber-text: #E0B263; --link: #A3BCDD; --star: #D9A740; --star-line: #E8C374;
-  --hero: #000000; --hero-line: #3A3A35; --scrim: rgba(0, 0, 0, 0.55); --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --hero: var(--card); --on-hero: var(--ink); --hero-line: var(--line2); --scrim: rgba(0, 0, 0, 0.55); --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 
@@ -127,6 +127,16 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .cad-chip { padding: 8px 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; }
 .cad-chip.is-on { background: var(--ink); color: var(--bg); }
 /* Plan bar: week stepper pill first, then the project dropdown, 8px apart (Trev, Dec 21) */
+/* Plan header (Dec 21): the week's name is the headline, with round ‹ › beside it; projects filter on its own row. */
+.plan-head .top-slot .eyebrow-link { left: auto; right: 0; color: var(--muted); text-decoration: none; }
+.plan-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.plan-title h1 { min-width: 0; }
+.h1-btn { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+.plan-arrows { display: flex; gap: 6px; flex-shrink: 0; }
+.round-nav { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 0.5px solid var(--line2); background: var(--card); color: var(--ink); cursor: pointer; }
+.round-nav svg { width: 16px; height: 16px; } .round-nav.fwd svg { transform: scaleX(-1); }
+.round-nav:disabled { color: var(--faint); cursor: default; }
+.plan-filter { margin: -6px 0 -8px; }
 .cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 -8px; }
 .cal-dds { display: flex; gap: 6px; min-width: 0; }
 .cal-dds label.dd { padding: 0 10px 0 12px; gap: 5px; }
@@ -186,7 +196,7 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .rt-text { display: flex; flex-direction: column; gap: 2px; }
 .rt-text small { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text2); }
 .rt-text small svg { width: 13px; height: 13px; }
-.choice { display: flex; flex-direction: row; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; border: 0; border-radius: 16px; background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.choice { display: flex; flex-direction: row; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .choice strong { font-size: 16px; font-weight: 500; }
 .choice small { font-size: 13px; color: var(--text2); }
 .choice-text { display: flex; flex-direction: column; gap: 3px; }
@@ -226,7 +236,7 @@ body.is-gated, body.is-gated .shell { background: #1C1C1A; }
 .dd-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .week-tools:has(.dd) { justify-content: space-between; align-items: center; margin: 0 0 -6px; }
 label.dd { position: relative; display: inline-flex; flex-direction: row; margin: 0; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 14px; border-radius: 18px;
-  background: var(--card); font-size: 14px; color: var(--ink); }
+  background: var(--card); border: 0.5px solid var(--line2); font-size: 14px; color: var(--ink); }
 label.dd.is-set { background: var(--ink); color: var(--on-ink); }
 .dd .ico { display: inline-flex; } .dd .ico svg { width: 15px; height: 15px; }
 .dd .caret { display: inline-flex; transform: rotate(90deg); opacity: .6; } .dd .caret svg { width: 14px; height: 14px; }
@@ -314,7 +324,7 @@ label.dd.is-set { background: var(--ink); color: var(--on-ink); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .text-btn.danger { color: #E0907F; } }
 
 .next-card {
-  display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
 }
 .next-card p { margin: 0; font-size: 15px; color: var(--text2); }
 
@@ -323,13 +333,13 @@ label.dd.is-set { background: var(--ink); color: var(--on-ink); }
 .legend { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 13px; color: var(--muted); }
 .days { position: relative; display: flex; flex-direction: column; gap: 12px; }
 .day {
-  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px;
-  background: var(--surface); border: 1.5px solid transparent;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px;
+  background: var(--card); border: 1px solid var(--line);
 }
 .day.is-today { border-color: var(--ink); }
 .day.is-done { border-color: var(--mon); }
 /* Days already behind us: still readable, no longer asking for attention. */
-.day.is-past { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.day.is-past { background: color-mix(in srgb, var(--card) 55%, transparent); }
 .day.is-past > * { opacity: .5; }
 .day.off-col { padding: 2px 4px; background: transparent; border: 0; }
 .day-toggle {
@@ -358,8 +368,8 @@ label.dd.is-set { background: var(--ink); color: var(--on-ink); }
 .day-date { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
 .wcards { display: flex; flex-direction: column; gap: 6px; }
 .wcard {
-  display: flex; align-items: center; gap: 4px; min-height: 52px; padding-left: 10px; border-radius: 12px;
-  background: var(--card); border: 1px solid transparent;
+  display: flex; align-items: center; gap: 4px; min-height: 52px; padding-left: 10px; border-radius: 10px;
+  background: var(--bg); border: 1px solid transparent;
 }
 .wcard.moved { border-style: dashed; border-color: var(--faint); }
 .wcard[data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .15s, box-shadow .15s; }
@@ -422,14 +432,14 @@ body.is-dragging-task { overflow: hidden; touch-action: none; }
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 18px;
   padding: 22px 20px 20px; border-radius: 20px; background: var(--hero); color: var(--on-hero);
 }
-.hero { gap: 28px; padding: 24px 20px; border: 0; }
+.hero { gap: 28px; padding: 24px 20px; border: 0.5px solid var(--line2); border-radius: 14px; }
 .hero-big { display: flex; align-items: center; gap: 18px; }
 .hero-big strong { font-family: var(--display); font-size: 72px; font-weight: 400; letter-spacing: 0; line-height: 1; font-variant-numeric: tabular-nums; }
 .hero-big span { font-family: var(--mono); font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: 0.06em; text-transform: uppercase; }
 .tally { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 36px; }
 .tally li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tally-ico {
-  flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.28);
+  flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; border: 0.5px solid var(--line2);
   display: inline-flex; align-items: center; justify-content: center;
 }
 .tally b { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -438,7 +448,7 @@ body.is-dragging-task { overflow: hidden; touch-action: none; }
 a.hero-link { text-decoration: none; }
 .hero-more { display: inline-flex; align-items: center; gap: 6px; margin-top: -12px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 .hero-more svg { width: 16px; height: 16px; }
-.donut-card { display: flex; align-items: center; gap: 22px; padding: 18px; border-radius: 16px; background: var(--surface); }
+.donut-card { display: flex; align-items: center; gap: 22px; padding: 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .donut { width: 148px; height: 148px; flex-shrink: 0; }
 .donut circle { fill: none; stroke-width: 8; }
 .donut-rest { stroke: var(--card); }
@@ -452,7 +462,7 @@ a.hero-link { text-decoration: none; }
 .key.done { background: var(--ink); }
 .key.open { background: var(--card); border: 1px solid var(--line2); }
 .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; border-radius: 14px; background: var(--surface); }
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .stat strong { font-family: var(--display); font-size: 26px; font-weight: 400; line-height: 1; }
 .stat span { font-size: 12.5px; color: var(--text2); line-height: 1.3; }
 .sum-block { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
@@ -464,7 +474,7 @@ a.hero-link { text-decoration: none; }
 .bar-track i { position: absolute; inset: 0 auto 0 0; width: calc(var(--done) * 100%); background: var(--ink); border-radius: 6px; }
 .bar-num, .col-num { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .bar-num small, .col-num small { font-size: 12px; font-weight: 400; color: var(--muted); }
-.cols { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; align-items: end; padding: 14px 10px 12px; border-radius: 16px; background: var(--surface); }
+.cols { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; align-items: end; padding: 14px 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .col .col-num { text-align: center; }
 .col-track { position: relative; width: 26px; height: 110px; }
@@ -484,7 +494,7 @@ a.hero-link { text-decoration: none; }
 .wins-head span { font-size: 13px; color: var(--muted); }
 .win {
   display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 14px; width: 100%;
-  border-radius: 14px; background: var(--surface); border: 1px solid transparent; text-align: left;
+  border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: left;
 }
 .win[aria-pressed="true"] { background: var(--card); border-color: var(--line); }
 .win > span:nth-child(2) { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.35; }
@@ -505,7 +515,7 @@ a.hero-link { text-decoration: none; }
 .hint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .error { margin: 0; font-size: 13px; color: #A3402F; }
 
-.before { display: flex; flex-direction: column; padding: 18px 16px 12px; border-radius: 16px; background: var(--surface); }
+.before { display: flex; flex-direction: column; padding: 18px 16px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .before > .eyebrow { margin-bottom: 4px; }
 .loose { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; border-bottom: 1px solid var(--line); }
 .loose > span { min-width: 0; font-size: 15px; line-height: 1.35; }
@@ -523,7 +533,7 @@ a.hero-link { text-decoration: none; }
 .closed strong { font-family: var(--display); font-size: 22px; font-weight: 400; text-transform: uppercase; line-height: 1.1; }
 .closed p { margin: 0; font-size: 14.5px; line-height: 1.5; }
 .closed button {
-  margin-top: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.6);
+  margin-top: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 0.5px solid var(--line2);
   background: transparent; color: var(--on-hero); font-size: 14px;
 }
 
@@ -589,7 +599,7 @@ a.hero-link { text-decoration: none; }
 .removed-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .removed-row span { font-size: 14px; color: var(--muted); text-decoration: line-through; }
 .plan-list { display: flex; flex-direction: column; gap: 10px; }
-.plan-day { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 16px; background: var(--surface); }
+.plan-day { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .proj-review .day-name svg { width: 18px; height: 18px; }
 .proj-review .plan-plus { margin-top: 10px; }
 .plan-day-head { display: flex; align-items: center; gap: 8px; padding-bottom: 2px; }
@@ -627,7 +637,7 @@ a.hero-link { text-decoration: none; }
 .dd-val.is-empty { color: var(--muted); }
 .dd-manage { color: var(--text2); }
 .dd-manage .ptile svg { width: 13px; height: 13px; }
-.lands { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); font-size: 15px; color: var(--text2); }
+.lands { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 15px; color: var(--text2); }
 .lands > span:not(.ticon) { flex: 1; min-width: 0; text-align: left; }
 .lands strong { color: var(--ink); font-weight: 600; }
 .lands .text-btn { min-height: 32px; align-self: center; }
@@ -673,7 +683,7 @@ a.hero-link { text-decoration: none; }
 a.proj-row { text-decoration: none; }
 .rhythm-row { align-items: flex-start; padding-block: 16px; }
 .rhythm-row .chev { margin-top: 2px; }
-.rhythm-mini { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; padding: 8px 12px; border-radius: 14px; background: var(--surface); }
+.rhythm-mini { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; padding: 8px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .rm-row { display: grid; grid-template-columns: 40px 18px 1fr; align-items: center; gap: 10px; min-height: 30px; }
 .rm-day { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .rm-row .ticon { color: var(--ink2); }
@@ -762,7 +772,7 @@ a.proj-row { text-decoration: none; }
 }
 .title-input::placeholder { color: var(--faint); }
 .title-input:focus { outline: none; border-bottom-color: var(--ink); }
-.day-list { display: flex; flex-direction: column; gap: 2px; padding: 5px; border-radius: 16px; background: var(--surface); }
+.day-list { display: flex; flex-direction: column; gap: 2px; padding: 5px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .day-opt { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
 .day-opt.is-on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); padding-right: 8px; }
 .day-pick-btn {
@@ -1622,19 +1632,13 @@ a.proj-row { text-decoration: none; }
   function renderWeek() {
     const f = S.filters.week, wo = Math.min(S.planWeek || 0, MAX_WEEKS - 1);
     const range = `${FULL[WEEKDAYS[0]]} ${fmt(dayDate(wo, WEEKDAYS[0]))} – ${FULL[WEEKDAYS[WEEKDAYS.length - 1]]} ${fmt(dayDate(wo, WEEKDAYS[WEEKDAYS.length - 1]))}`;
-    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>${esc(weekName(wo))}</h1></header>`;
-    // ‹ This week › steps through weeks; the label names the week, and tapping it comes back to this one.
-    h += `<div class="cal-bar"><div class="cal-step">
-      <button type="button" class="cal-nav" data-act="pw-step" data-val="${wo - 1}" aria-label="Earlier week"${wo > 0 ? '' : ' disabled'}>${ICON.back}</button>
-      <button type="button" class="wk-label" data-act="pw-step" data-val="0"${wo ? ' aria-label="Back to this week"' : ' disabled'}>${esc(weekName(wo))}</button>
-      <button type="button" class="cal-nav fwd" data-act="pw-step" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div><div class="cal-dds">${projDD('week')}</div></div>`;
-    if (wo === 0) {
-      const wk = S.tasks.filter((t) => live(t) && WEEKDAYS.includes(t.day));
-      if (wk.length && wk.every((t) => t.status === 'done')) h += celebrateHTML('week:' + (S.weekOf || ''), 'Great job!', 'You tackled every task this week.');
-      h += heroHTML('week');
-    }
-    const allOpen = WEEKDAYS.every((d) => dayOpen(d, wo));
-    h += `<div class="week-tools"><button type="button" class="text-btn" data-act="toggle-all">${allOpen ? 'Collapse all' : 'Expand all'}</button></div>`;
+    // The headline is the week switcher: ‹ › beside the week's name; on a later week, tapping the name comes back.
+    const doneN = S.tasks.filter((t) => t.status === 'done').length;
+    const short = `${fmt(dayDate(wo, WEEKDAYS[0]))} – ${fmt(dayDate(wo, WEEKDAYS[WEEKDAYS.length - 1]))}`;
+    let h = `<header class="head slotted plan-head"><div class="top-slot"><p class="eyebrow" aria-label="${esc(range)}">${short}</p>${wo === 0 ? `<a class="eyebrow eyebrow-link" href="#summary">${doneN} done · Progress →</a>` : ''}</div>
+      <div class="plan-title"><h1>${wo ? `<button type="button" class="h1-btn" data-act="pw-step" data-val="0" aria-label="${esc(weekName(wo))}, back to this week">${esc(weekName(wo))}</button>` : esc(weekName(wo))}</h1>
+      <div class="plan-arrows"><button type="button" class="round-nav" data-act="pw-step" data-val="${wo - 1}" aria-label="Earlier week"${wo > 0 ? '' : ' disabled'}>${ICON.back}</button><button type="button" class="round-nav fwd" data-act="pw-step" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div></div></header>`;
+    h += `<div class="plan-filter">${projDD('week')}</div>`;
     h += '<div class="days" id="days">' + WEEKDAYS.map((d) => dayCardHTML(wo, d, f)).join('');
     const offs = ALLDAYS.filter((x) => !THEMES[x]);
     h += (offs.length ? `<section class="day off-col" aria-label="Free days"><p class="off">${offs.join(', ')} · Free</p></section>` : '') + '</div>';
