@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1797887615">
+<meta name="tackle-build" content="1797887792">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -126,13 +126,16 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .cadence { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .cad-chip { padding: 8px 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--text2); font: inherit; font-size: 14px; cursor: pointer; }
 .cad-chip.is-on { background: var(--ink); color: var(--bg); }
-.cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -8px 0 24px; }
-.cal-step { display: flex; align-items: center; gap: 4px; }
+.cal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: -8px 0 -8px; }
+.cal-dds { display: flex; gap: 6px; min-width: 0; }
+.cal-dds label.dd { padding: 0 10px 0 12px; gap: 5px; }
+.cal-bar .cal-nav { width: 36px; height: 36px; }
+.cal-step { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .cal-nav { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--card); color: var(--ink); cursor: pointer; }
 .cal-nav svg { width: 16px; height: 16px; }
 .cal-nav.fwd svg { transform: scaleX(-1); }
 .cal-nav:disabled { opacity: .3; cursor: default; }
-.cal-step .text-btn { padding: 0 8px; }
+.cal-step .text-btn { padding: 0 6px; font-size: 14px; }
 .month { margin: 4px 0 24px; }
 .cal-bar + .dd-row { margin-top: -8px; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -1634,9 +1637,9 @@ a.proj-row { text-decoration: none; }
     const f = S.filters.week, wo = Math.min(S.planWeek || 0, MAX_WEEKS - 1);
     const range = `${FULL[WEEKDAYS[0]]} ${fmt(dayDate(wo, WEEKDAYS[0]))} – ${FULL[WEEKDAYS[WEEKDAYS.length - 1]]} ${fmt(dayDate(wo, WEEKDAYS[WEEKDAYS.length - 1]))}`;
     let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>${esc(wo === 0 ? weekTitle() : weekName(wo))}</h1></header>`;
-    h += `<div class="cal-bar">${viewDD()}<div class="cal-step">
+    h += `<div class="cal-bar"><div class="cal-dds">${viewDD()}${projDD('week')}</div><div class="cal-step">
       <button type="button" class="cal-nav" data-act="pw-step" data-val="${wo - 1}" aria-label="Earlier week"${wo > 0 ? '' : ' disabled'}>${ICON.back}</button>
-      ${wo ? '<button type="button" class="text-btn" data-act="pw-step" data-val="0">This week</button>' : ''}
+      ${wo ? '<button type="button" class="text-btn" data-act="pw-step" data-val="0">Today</button>' : ''}
       <button type="button" class="cal-nav fwd" data-act="pw-step" data-val="${wo + 1}" aria-label="Later week"${wo < MAX_WEEKS - 1 ? '' : ' disabled'}>${ICON.back}</button></div></div>`;
     if (wo === 0) {
       const wk = S.tasks.filter((t) => live(t) && WEEKDAYS.includes(t.day));
@@ -1644,7 +1647,7 @@ a.proj-row { text-decoration: none; }
       h += heroHTML('week');
     }
     const allOpen = WEEKDAYS.every((d) => dayOpen(d, wo));
-    h += `<div class="week-tools">${projDD('week')}<button type="button" class="text-btn" data-act="toggle-all">${allOpen ? 'Collapse all' : 'Expand all'}</button></div>`;
+    h += `<div class="week-tools"><button type="button" class="text-btn" data-act="toggle-all">${allOpen ? 'Collapse all' : 'Expand all'}</button></div>`;
     h += '<div class="days" id="days">' + WEEKDAYS.map((d) => dayCardHTML(wo, d, f)).join('');
     const offs = ALLDAYS.filter((x) => !THEMES[x]);
     h += (offs.length ? `<section class="day off-col" aria-label="Free days"><p class="off">${offs.join(', ')} · Free</p></section>` : '') + '</div>';
@@ -1663,11 +1666,10 @@ a.proj-row { text-decoration: none; }
     const thisMon = mondayDate(weekIso(0));
     const prevOk = new Date(y, m - 1, 0) >= thisMon, nextOk = weekOffsetOfIso(isoDay(new Date(y, m, 1))) < MAX_WEEKS;
     let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${y}</p></div><h1>${first.toLocaleDateString('en-US', { month: 'long' })}</h1></header>`;
-    h += `<div class="cal-bar">${viewDD()}<div class="cal-step">
+    h += `<div class="cal-bar"><div class="cal-dds">${viewDD()}${projDD('week')}</div><div class="cal-step">
       <button type="button" class="cal-nav" data-act="cal-month" data-val="-1" aria-label="Previous month"${prevOk ? '' : ' disabled'}>${ICON.back}</button>
       ${view !== isoDay(new Date()).slice(0, 7) ? '<button type="button" class="text-btn" data-act="cal-today">Today</button>' : ''}
       <button type="button" class="cal-nav fwd" data-act="cal-month" data-val="1" aria-label="Next month"${nextOk ? '' : ' disabled'}>${ICON.back}</button></div></div>`;
-    h += `<div class="dd-row">${projDD('week')}</div>`;
     const cols = ALLDAYS.filter((x) => THEMES[x]);
     h += `<section class="month" aria-label="Month"><div class="month-grid" role="grid" style="grid-template-columns: repeat(${cols.length}, minmax(0, 1fr))">` + cols.map((x) => `<span class="m-dow">${FULL[x].slice(0, 3)}</span>`).join('');
     for (let wk = new Date(start); wk <= last; wk.setDate(wk.getDate() + 7)) {
