@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191917" media="(prefers-color-scheme: dark)">
-<meta name="tackle-build" content="1797887812">
+<meta name="tackle-build" content="1797888322">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -1549,22 +1549,7 @@ a.proj-row { text-decoration: none; }
     return h + '</div>';
   }
 
-  // Week headline follows the week: a send-off on day one, a nudge if nothing has started,
-  // encouragement as things move, and a thank-you on the last day.
-  function weekTitle() {
-    const mine = S.tasks.filter((t) => thisWeek(t) && WEEKDAYS.includes(t.day));
-    const done = mine.filter((t) => t.status === 'done').length;
-    const moving = mine.filter((t) => t.status === 'doing').length + done;
-    const pct = mine.length ? done / mine.length : 0;
-    const d = S.simDay, first = WEEKDAYS[0], last = WEEKDAYS[WEEKDAYS.length - 1];
-    if (d === last || !WEEKDAYS.includes(d) && ALLDAYS.indexOf(d) > ALLDAYS.indexOf(last)) return 'You did great';
-    if (d === first) return 'Have a great week';
-    if (mine.length && done === mine.length) return 'All done!';
-    if (pct >= 0.75) return 'Almost done!';
-    if (pct >= 0.5) return 'You’re on a roll!';
-    if (moving) return 'Making progress';
-    return 'Start strong';
-  }
+
 
   /* ---------- Plan: Week or Month, switched like a calendar app's view menu ---------- */
   const MAX_WEEKS = 26;
@@ -1636,7 +1621,7 @@ a.proj-row { text-decoration: none; }
   function renderWeekView() {
     const f = S.filters.week, wo = Math.min(S.planWeek || 0, MAX_WEEKS - 1);
     const range = `${FULL[WEEKDAYS[0]]} ${fmt(dayDate(wo, WEEKDAYS[0]))} – ${FULL[WEEKDAYS[WEEKDAYS.length - 1]]} ${fmt(dayDate(wo, WEEKDAYS[WEEKDAYS.length - 1]))}`;
-    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>${esc(wo === 0 ? weekTitle() : weekName(wo))}</h1></header>`;
+    let h = `<header class="head slotted"><div class="top-slot"><p class="eyebrow">${range}</p></div><h1>${esc(weekName(wo))}</h1></header>`;
     h += `<div class="cal-bar"><div class="cal-dds">${viewDD()}${projDD('week')}</div><div class="cal-step">
       <button type="button" class="cal-nav" data-act="pw-step" data-val="${wo - 1}" aria-label="Earlier week"${wo > 0 ? '' : ' disabled'}>${ICON.back}</button>
       ${wo ? '<button type="button" class="text-btn" data-act="pw-step" data-val="0">Today</button>' : ''}
