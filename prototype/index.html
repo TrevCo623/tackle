@@ -134,14 +134,22 @@ h2 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 400; 
 .cal-step .text-btn { padding: 0 6px; font-size: 14px; }
 .wk-label { min-width: 104px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: center; cursor: pointer; }
 .wk-label:disabled { cursor: default; }
-.pday { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.pday > .ticon, .pday > svg { margin-top: 3px; flex-shrink: 0; }
-.pday-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pday-text strong { font-size: 17px; font-weight: 600; }
-.pday-date { font-weight: 400; color: var(--text2); }
-.pday-text small { font-size: 13.5px; color: var(--text2); }
-.pday-count { font-size: 13.5px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.day.is-off .pday > svg { width: 18px; height: 18px; color: var(--muted); }
+/* Day accordion head (Trev's spec, Dec 21): 28px theme icon, "Tuesday Dec 22" over the theme, count badge + chevron. */
+.day:has(> .day-toggle .pday) { padding: 13px 14px 13px 12px; }
+.day-toggle:has(.pday) { min-height: 38px; justify-content: center; }
+.day-head:has(.pday) { align-items: center; }
+.pday { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.pday .ticon { display: grid; place-items: center; width: 37px; height: 37px; flex-shrink: 0; color: var(--ink); }
+.pday .ticon svg { width: 28px; height: 28px; }
+.pday-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pday-text strong { font-size: 16px; font-weight: 600; line-height: 18px; color: var(--ink); }
+.pday-text small { font-size: 13px; line-height: 14px; color: var(--text2); }
+.pday-badge { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 14px; font-variant-numeric: tabular-nums; }
+.pday-badge.is-done { background: var(--mon); color: #fff; }
+.pday-badge svg { width: 16px; height: 16px; }
+.day-head:has(.pday) .day-right { gap: 12px; }
+.day-head:has(.pday) .chev-day svg { width: 18px; height: 18px; }
+.day.is-off .pday .ticon { color: var(--muted); }
 .week-back { margin: -12px 0 20px; }
 .wcard.is-preview { opacity: .6; }
 .wcard.is-preview .wcard-main { cursor: default; }
@@ -1511,9 +1519,8 @@ a.proj-row { text-decoration: none; }
       const label = off ? 'Free' : th.name;
       h += `<section class="day ${isOpen ? 'is-open' : 'is-closed'}${off ? ' is-off' : ''}" aria-label="${FULL[d]}, ${esc(label)}">
         <button type="button" class="day-toggle" data-act="rh-toggle" data-val="${d}" aria-expanded="${isOpen}" aria-controls="rh-${d}">
-          <span class="day-head"><span class="day-name"><span>${themeIcon(d)}<strong>${FULL[d]}</strong></span><small>${esc(label)}</small></span>
+          <span class="day-head"><span class="pday">${themeIcon(d, 28)}<span class="pday-text"><strong>${FULL[d]}</strong><small>${esc(label)}</small></span></span>
           <span class="day-right"><span class="chev-day">${ICON.chev}</span></span></span>
-          ${!isOpen && !off && r.desc ? `<span class="day-sum"><span class="day-sum-text rh-sum">${esc(r.desc)}</span></span>` : ''}
         </button>`;
       if (isOpen) {
         h += `<div id="rh-${d}" class="day-body rh-body">
@@ -1550,19 +1557,19 @@ a.proj-row { text-decoration: none; }
     const openT = tasks.filter((t) => stat(t, wo) !== 'done');
     const isOpen = force || dayOpen(d, wo);
     // Right side: the open-task count, or a green "All done".
-    const count = !tasks.length ? '' : openT.length ? `${openT.length} ${openT.length === 1 ? 'task' : 'tasks'}` : `<span class="all-done">${ICON.tick}All done</span>`;
-    const title = (icon, sub) => `<span class="pday">${icon}<span class="pday-text"><strong>${FULL[d]} <span class="pday-date">${fmt(dayDate(wo, d))}</span></strong><small>${sub}</small></span></span>`;
+    const count = !tasks.length ? '' : openT.length ? `<span class="pday-badge" aria-label="${openT.length} open ${openT.length === 1 ? 'task' : 'tasks'}">${openT.length}</span>` : `<span class="pday-badge is-done" aria-label="All done">${ICON.tick}</span>`;
+    const title = (icon, sub) => `<span class="pday">${icon}<span class="pday-text"><strong>${FULL[d]} ${fmt(dayDate(wo, d))}</strong><small>${sub}</small></span></span>`;
     if (isOffW(wo, d)) {
       return `<section class="day is-off is-closed" data-day="${d}" aria-label="${FULL[d]}, off">
-        <div class="day-toggle"><span class="day-head">${title(ICON.moon, 'Off')}
+        <div class="day-toggle"><span class="day-head">${title(`<span class="ticon" role="img" aria-label="Off">${ICON.moon}</span>`, 'Off')}
           <span class="day-right"><button type="button" class="text-btn" data-act="off-undo" data-val="${wo}:${d}">Take it back</button></span></span></div></section>`;
     }
     const past = wo === 0 && isPast(d);
     const isToday = wo === 0 && S.simDay === d;
     let h = `<section class="day ${isToday ? 'is-today' : ''}${tasks.length && !openT.length ? ' is-done' : ''}${past && !openT.length ? ' is-past' : ''} ${isOpen ? 'is-open' : 'is-closed'}" data-day="${d}"${wo === 0 ? ` data-zone="${d}"` : ''} aria-label="${FULL[d]}, ${esc(th.name)}">
       <${force ? 'div' : 'button type="button"'} class="day-toggle"${force ? '' : ` data-act="toggle-day" data-val="${d}" aria-expanded="${isOpen}" aria-controls="day-${d}"`}>
-        <span class="day-head">${title(themeIcon(d), (isToday ? 'Today · ' : '') + esc(th.name))}
-          <span class="day-right"><span class="pday-count">${count}</span>${force ? '' : `<span class="chev-day">${ICON.chev}</span>`}</span>
+        <span class="day-head">${title(themeIcon(d, 28), (isToday ? 'Today · ' : '') + esc(th.name))}
+          <span class="day-right">${count}${force ? '' : `<span class="chev-day">${ICON.chev}</span>`}</span>
         </span>
       </${force ? 'div' : 'button'}>`;
     if (isOpen) {
